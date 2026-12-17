@@ -505,7 +505,7 @@ async function boot() {
   $$('[data-ic]').forEach(e => e.innerHTML = px(e.dataset.ic, e.dataset.ic === 'group' ? '#e2353d' : '#ffce3a'));
   $('#catF').innerHTML = `<button class="chip" type="button" data-v="ALL" aria-pressed="true">ALL PARTS</button>` + CATS.map(c => `<button class="chip" type="button" data-v="${c.k}" aria-pressed="false"><span class="ci">${px(c.i)}</span>${c.n}</button>`).join('');
   route(); loadDrafts(); renderAll();
-  if (!sb) { setNotice('Setup needed: add your Supabase URL and anon key to config.js (see README).'); return; }
+  if (!sb) { setNotice('Setup needed: ' + (window.MX.setupProblem || 'add your Supabase URL and key to config.js (see README).')); return; }
   const { data: { session } } = await sb.auth.getSession(); S.user = session?.user || null;
   sb.auth.onAuthStateChange((ev, s) => { const was = S.user?.id; S.user = s?.user || null; if (was !== S.user?.id) { S.me = null; loadAll(); loadNotes(); subscribe(); } });
   await loadAll(); await loadNotes(); subscribe();

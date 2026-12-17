@@ -71,6 +71,12 @@ CFG.SUPABASE_URL = String(CFG.SUPABASE_URL || '').trim().replace(/\/(rest|auth|s
 CFG.SUPABASE_ANON_KEY = String(CFG.SUPABASE_ANON_KEY || '').trim();
 const configured = /^https:\/\/.+\.supabase\.co$/.test(CFG.SUPABASE_URL || '') && (CFG.SUPABASE_ANON_KEY || '').length > 20 && !/YOUR-/.test(CFG.SUPABASE_ANON_KEY);
 const sb = configured && window.supabase ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+// Plain-language reason when the site can't connect, shown in the yellow bar.
+const setupProblem = !window.MX5MY_CONFIG ? "config.js didn't load. Check it's uploaded next to index.html, named exactly config.js."
+  : !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(CFG.SUPABASE_URL) ? `The URL in config.js isn't right. It says "${CFG.SUPABASE_URL || '(empty)'}" but should look like https://abcdefgh.supabase.co`
+  : !(CFG.SUPABASE_ANON_KEY.length > 20) || /YOUR-/.test(CFG.SUPABASE_ANON_KEY) ? "The key in config.js is missing. Paste the publishable (or anon public) key."
+  : !window.supabase ? "The Supabase library didn't load. Check your internet connection, or turn off ad blockers or strict privacy settings for this site, then reload."
+  : '';
 const photoUrl = p => /^https:\/\//.test(p) ? p : `${CFG.SUPABASE_URL}/storage/v1/object/public/photos/${String(p).split('/').map(encodeURIComponent).join('/')}`;
 
 function toast(t) { const e = $('#toast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
@@ -151,7 +157,7 @@ function signInModal(onDone, note) {
   });
 }
 
-window.MX = { $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal };
+window.MX = { $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, setupProblem, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal };
 
 // modal close on backdrop, ×, Escape
 document.addEventListener('click', e => { const m = $('#modal'); if (!m || m.hidden) return; if (e.target === m || e.target.closest('#modal [data-x]')) closeModal(); });

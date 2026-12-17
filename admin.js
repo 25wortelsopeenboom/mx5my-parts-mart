@@ -147,7 +147,7 @@ addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['o
 
 async function boot() {
   $('#logoCar').innerHTML = px('car', '#ffce3a');
-  if (!sb) { app.innerHTML = '<p class="emptyl">Add your Supabase details to config.js first (see README).</p>'; return; }
+  if (!sb) { app.innerHTML = `<p class="emptyl">Setup needed: ${esc(window.MX.setupProblem || 'add your Supabase details to config.js (see README).')}</p>`; return; }
   const { data: { session } } = await sb.auth.getSession(); A.user = session?.user || null;
   if (!A.user) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>Admins only. Sign in with your admin account.</p><button class="btn yel" type="button" id="si">SIGN IN</button></div>`; $('#si').onclick = () => signInModal(() => location.reload()); return; }
   const { data: me } = await sb.from('profiles').select('*').eq('id', A.user.id).maybeSingle(); A.me = me;
