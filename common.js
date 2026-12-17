@@ -65,7 +65,10 @@ const waLabel = v => { const c = waId(v); return !c ? '' : c.n ? '+' + c.n.repla
 const gensHTML = g => (g || []).filter(x => GENS.includes(x)).map(x => `<span class="gb" style="--c:${GCOL[x]}">${x}</span>`).join('');
 const safeLink = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : null;
 
-const CFG = window.MX5MY_CONFIG || {};
+const CFG = Object.assign({}, window.MX5MY_CONFIG || {});
+// Accept the URL however it was copied: with /rest/v1/, trailing slashes or spaces.
+CFG.SUPABASE_URL = String(CFG.SUPABASE_URL || '').trim().replace(/\/(rest|auth|storage)\/v1\/?.*$/, '').replace(/\/+$/, '');
+CFG.SUPABASE_ANON_KEY = String(CFG.SUPABASE_ANON_KEY || '').trim();
 const configured = /^https:\/\/.+\.supabase\.co$/.test(CFG.SUPABASE_URL || '') && (CFG.SUPABASE_ANON_KEY || '').length > 20 && !/YOUR-/.test(CFG.SUPABASE_ANON_KEY);
 const sb = configured && window.supabase ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 const photoUrl = p => /^https:\/\//.test(p) ? p : `${CFG.SUPABASE_URL}/storage/v1/object/public/photos/${String(p).split('/').map(encodeURIComponent).join('/')}`;
