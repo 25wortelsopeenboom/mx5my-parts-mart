@@ -5,5 +5,5 @@
 // =====================================================================
 window.MX5MY_CONFIG = {
   SUPABASE_URL: 'https://gkfkzfihhgyddrmlpmbo.supabase.co/',
-  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdrZmt6ZmloaGd5ZGRybWxwbWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NzU2MTcsImV4cCI6MjExMzA1MTYxN30.Wo9U9Rf9ksc1dR2Nia-RsYQg4WfyWoSzN72lx5sWBEU',
+  SUPABASE_ANON_KEY: 'sb_publishable_USAZULCnUqK-E-7m9VZL9w_fmFy8DPB',
 };
