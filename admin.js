@@ -41,11 +41,11 @@ function overview() {
 function members() {
   const q = A.q.toLowerCase();
   const rows = A.members.filter(m => !q || (m.handle + ' ' + (m.whatsapp || '')).toLowerCase().includes(q));
-  app.innerHTML = `${head(`Members (${A.members.length})`, 'Block troublemakers, make admins, and give members a new device key if they lose access.')}
+  app.innerHTML = `${head(`Members (${A.members.length})`, 'Block troublemakers, make admins, and move members to a new account if they lose their phone.')}
 <div class="filters pan"><input class="search" id="aq" type="search" placeholder="Search handle or phone" value="${esc(A.q)}" aria-label="Search members"></div>
 <div class="tbl pan"><table class="at stack"><thead><tr><th>Handle</th><th>WhatsApp</th><th>Joined</th><th>Last sign-in</th><th>Posts</th><th>Comments</th><th>Role</th><th>Actions</th></tr></thead><tbody>
 ${rows.map(m => `<tr class="${m.banned ? 'banned' : ''}"><td><b>${esc(m.handle)}</b>${m.banned ? ' <span class="rib t-want">BLOCKED</span>' : ''}</td><td>${waLink(m.whatsapp) ? `<a class="walink" href="${waLink(m.whatsapp)}" target="_blank" rel="noopener">WA</a> ${esc(waLabel(m.whatsapp))}` : '<span class="mut">none</span>'}</td><td>${dmy(m.created_at)}</td><td>${ago(m.last_sign_in)}</td><td>${m.listings}</td><td>${m.comments}</td><td>${m.role === 'admin' ? '<span class="rib">ADMIN</span>' : 'member'}</td>
-<td class="act">${m.id === A.user.id ? '<span class="mut">you</span>' : `<button class="btn${m.banned ? '' : ' red'}" type="button" data-a="ban" data-id="${m.id}">${m.banned ? 'Unblock' : 'Block'}</button> <button class="btn" type="button" data-a="role" data-id="${m.id}">${m.role === 'admin' ? 'Remove admin' : 'Make admin'}</button> <button class="btn ghost" type="button" data-a="theirs" data-id="${m.id}">Posts</button> <button class="btn ghost" type="button" data-a="pw" data-id="${m.id}">New device key</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No members match.</td></tr>'}
+<td class="act">${m.id === A.user.id ? '<span class="mut">you</span>' : `<button class="btn${m.banned ? '' : ' red'}" type="button" data-a="ban" data-id="${m.id}">${m.banned ? 'Unblock' : 'Block'}</button> <button class="btn" type="button" data-a="role" data-id="${m.id}">${m.role === 'admin' ? 'Remove admin' : 'Make admin'}</button> <button class="btn ghost" type="button" data-a="theirs" data-id="${m.id}">Posts</button> <button class="btn ghost" type="button" data-a="move" data-id="${m.id}">Move to new account</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No members match.</td></tr>'}
 </tbody></table></div>
 <p class="emptyl">Blocking stops someone posting, bidding, commenting and joining group buys. Their existing posts stay up until you delete them.</p>`;
   $('#aq').oninput = e => { A.q = e.target.value; const p = e.target.selectionStart; members(); const n = $('#aq'); n.focus(); n.setSelectionRange(p, p); };
@@ -119,15 +119,18 @@ app.addEventListener('click', async e => {
     switch (k) {
       case 'ban': { const m = A.members.find(x => x.id === id); if (!m.banned && !twice(b)) return; r = await sb.from('profiles').update({ banned: !m.banned }).eq('id', id); break; }
       case 'role': { const m = A.members.find(x => x.id === id); if (!twice(b)) return; r = await sb.from('profiles').update({ role: m.role === 'admin' ? 'member' : 'admin' }).eq('id', id); break; }
-      case 'pw': {
+      case 'move': {
         const m = A.members.find(x => x.id === id);
-        MX.openModal(`<form id="pwf" class="form" novalidate><h2 tabindex="-1">NEW DEVICE KEY</h2><p>For members who lost their phone or cleared their browser. This makes a new key for <b>${esc(m.handle)}</b>; send it to them on WhatsApp. On their device they tap <b>SIGN IN → I ALREADY JOINED</b> and type their handle and this key. Their old key stops working.</p>
-<label class="lbl" for="npw">NEW DEVICE KEY</label><input id="npw" type="text" autocomplete="off" style="letter-spacing:.12em;font-weight:700" value="${esc(MX.newKey())}"><p class="hint" id="pwerr"></p>
-<div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit">SET KEY</button></div></form>`, r => {
-          $('#pwf', r).onsubmit = async ev => { ev.preventDefault(); const pw = $('#npw', r).value.trim();
-            const { error } = await sb.rpc('admin_set_password', { p_user: id, p_password: pw });
-            if (error) { $('#pwerr', r).textContent = errText(error); $('#pwerr', r).style.color = 'var(--red)'; return; }
-            MX.closeModal(); toast(`Send ${m.handle} their device key on WhatsApp: ${pw}`); };
+        const opts = A.members.filter(x => x.id !== id).map(x => `<option value="${x.id}">${esc(x.handle)} (joined ${ago(x.created_at)})</option>`).join('');
+        MX.openModal(`<form id="mvf" class="form" novalidate><h2 tabindex="-1">MOVE TO NEW ACCOUNT</h2>
+<p>For when <b>${esc(m.handle)}</b> lost their phone or cleared their browser. Ask them to join again with a temporary handle, then pick it here.</p>
+<label class="lbl" for="mvto">THEIR NEW ACCOUNT</label><select id="mvto"><option value="">Choose…</option>${opts}</select>
+<p class="hint">Everything moves across: listings, bids, comments, group buys and notifications. The new account takes the handle <b>${esc(m.handle)}</b> and the old one is removed.</p><p class="hint" id="mverr"></p>
+<div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit">MOVE</button></div></form>`, r => {
+          $('#mvf', r).onsubmit = async ev => { ev.preventDefault(); const to = $('#mvto', r).value; if (!to) { $('#mverr', r).textContent = 'Pick their new account.'; return; }
+            const { error } = await sb.rpc('admin_move_member', { p_from: id, p_to: to });
+            if (error) { $('#mverr', r).textContent = errText(error); $('#mverr', r).style.color = 'var(--red)'; return; }
+            MX.closeModal(); toast(`Moved. ${m.handle} is back on their new device.`); await load(); };
         });
         return;
       }
@@ -167,7 +170,7 @@ async function boot() {
   let { data: { session } } = await sb.auth.getSession();
   if (!session && await MX.autoSignIn()) ({ data: { session } } = await sb.auth.getSession());
   A.user = session?.user || null;
-  if (!A.user) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>Admins only. Sign in with your admin account.</p><button class="btn yel" type="button" id="si">SIGN IN</button></div>`; $('#si').onclick = () => signInModal(() => location.reload(), 'Admins only. Type your handle and a device key (from Garage → Use on another device on your phone).'); return; }
+  if (!A.user) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>Admins only. Open this page in the same browser you joined the marketplace with.</p><a class="btn" href="index.html">Back to the marketplace</a></div>`; return; }
   const { data: me } = await sb.from('profiles').select('*').eq('id', A.user.id).maybeSingle(); A.me = me;
   if (!me || me.role !== 'admin' || me.banned) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>This account isn't an admin. See README step 6 for making yourself admin.</p><a class="btn" href="index.html">Back to the site</a></div>`; return; }
   const v = location.hash.slice(1); if (['overview', 'members', 'listings', 'comments', 'gbs', 'tests'].includes(v)) A.view = v;
