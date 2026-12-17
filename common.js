@@ -128,7 +128,13 @@ function twice(b) { if (b.dataset.armed) return true; b.dataset.armed = 1; const
 // this browser, so members never type a password. To use another phone or laptop they
 // get a short device key (Garage) or an admin makes one (admin page).
 // Supabase needs an email-shaped login name: members never see it and nothing is emailed.
-const LOGIN_DOMAIN = 'members.mx5my.app';
+// Hidden login address per member, built from one real mailbox the club owns (config.js LOGIN_EMAIL),
+// using Gmail-style + tags: club+mx5my.handle@gmail.com. Supabase only accepts real mail domains.
+// Nothing is ever sent ("Confirm email" is off); if anything ever were, it would reach the club's own inbox.
+const loginEmailFor = handle => {
+  const m = String(CFG.LOGIN_EMAIL || '').trim().toLowerCase().match(/^([^@+\s]+)(?:\+[^@\s]*)?@([^@\s]+\.[^@\s]+)$/);
+  return m && !/your-|example/.test(m[0]) ? `${m[1]}+mx5my.${handle.toLowerCase()}@${m[2]}` : null;
+};
 const KEY_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newKey = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); const s = [...a].map(n => KEY_ABC[n % KEY_ABC.length]).join(''); return s.slice(0, 4) + '-' + s.slice(4); };
 const normKey = v => { const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : String(v || '').trim(); };
@@ -181,7 +187,9 @@ function signInModal(onDone, note, startJoin) {
           const { data: taken, error: e0 } = await sb.rpc('handle_taken', { p_handle: handle });
           if (e0) throw e0;
           if (taken) return fail('That handle is taken. Try another, or tap I ALREADY JOINED.');
-          const key = newKey(), email = `${handle.toLowerCase()}@${LOGIN_DOMAIN}`;
+          const email = loginEmailFor(handle);
+          if (!email) return fail('Setup needed: the club admin must add LOGIN_EMAIL to config.js (README step 5).');
+          const key = newKey();
           const { data, error } = await sb.auth.signUp({ email, password: key });
           if (error) throw error;
           if (!data.session) return fail('Almost there: the club admin needs to turn off "Confirm email" in Supabase (README step 7). Then try again.');
