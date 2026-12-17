@@ -3,7 +3,7 @@
 const { autoSignIn } = window.MX;
 const { $, $$, esc, px, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, sb, photoUrl, toast, errText, uploadPhoto, openModal, closeModal, twice, signInModal } = window.MX;
 
-const LCOLS = 'id,owner_id,kind,title,price,negotiable,gens,category,condition,state,description,photos,link,status,start_price,buy_now,min_increment,ends_at,closed_at,winner_id,legacy,seller_name,is_test,created_at,updated_at';
+const LCOLS = 'trade_for,id,owner_id,kind,title,price,negotiable,gens,category,condition,state,description,photos,link,status,start_price,buy_now,min_increment,ends_at,closed_at,winner_id,legacy,seller_name,is_test,created_at,updated_at';
 const PCOLS = 'id,handle,avatar,gens,state,role,banned,created_at';
 
 const S = {
@@ -28,7 +28,8 @@ function auc(l) {
 }
 const priceTxt = l => {
   if (l.kind === 'auction') { const a = auc(l); return a.top ? money(a.top.amount) : (l.start_price != null ? money(l.start_price) : 'No bids'); }
-  return l.price != null ? money(l.price) + (l.kind === 'want' ? ' budget' : '') : l.kind === 'trade' ? 'Open to trades' : l.kind === 'want' ? 'Wanted' : 'Make an offer';
+  if (l.kind === 'trade') return l.trade_for ? 'Swap for: ' + l.trade_for : 'Open to swaps';
+  return l.price != null ? money(l.price) + (l.kind === 'want' ? ' budget' : '') : l.kind === 'want' ? 'Wanted' : 'Make an offer';
 };
 const canPost = () => {
   if (!sb) { toast('This site is not connected to the database yet.'); return false; }
@@ -84,18 +85,18 @@ function card(l) {
   }
   return `<button class="card${l.status !== 'active' ? ' sold' : ''}" type="button" data-item="${esc(l.id)}">
 <div class="cimg">${photoOr(l)}<span class="rib t-${esc(l.kind)}">${KINDS[l.kind] || ''}</span>${l.is_test ? '<span class="rib tst">TEST</span>' : ''}${stamp(l)}</div>
-<div class="cbody"><div class="price">${esc(priceTxt(l))}${l.kind !== 'auction' && l.negotiable && l.price != null ? ' <small>neg.</small>' : ''}${l.kind === 'auction' && auc(l).top ? ' <small>top bid</small>' : ''}</div><div class="ttl">${esc(l.title)}</div>${extra}${(l.gens || []).length ? `<div class="gens">${gensHTML(l.gens)}</div>` : ''}
+<div class="cbody"><div class="price${l.kind === 'trade' ? ' swap' : ''}">${esc(priceTxt(l))}${l.kind !== 'auction' && l.negotiable && l.price != null ? ' <small>neg.</small>' : ''}${l.kind === 'auction' && auc(l).top ? ' <small>top bid</small>' : ''}</div><div class="ttl">${esc(l.title)}</div>${extra}${(l.gens || []).length ? `<div class="gens">${gensHTML(l.gens)}</div>` : ''}
 <div class="who">${meta}${cc ? ` · ${cc} comment${cc === 1 ? '' : 's'}` : ''}</div></div></button>`;
 }
 function renderMarket() {
   const f = S.f, q = f.q.trim().toLowerCase();
   const all = S.listings.filter(l => l.kind !== 'auction');
   let items = all.filter(l => (f.gen === 'ALL' || (l.gens || []).includes(f.gen)) && (f.type === 'ALL' || l.kind === f.type) && (f.st === 'ALL' || l.status === f.st) && (f.cat === 'ALL' || l.category === f.cat)
-    && (!q || (l.title + ' ' + l.description + ' ' + sellerOf(l).handle).toLowerCase().includes(q)));
+    && (!q || (l.title + ' ' + l.description + ' ' + (l.trade_for || '') + ' ' + sellerOf(l).handle).toLowerCase().includes(q)));
   const pv = l => l.price == null ? null : Number(l.price), rank = { active: 0, reserved: 1, sold: 2 };
   items.sort((a, b) => rank[a.status] - rank[b.status] || (f.sort === 'low' ? (pv(a) ?? 1e12) - (pv(b) ?? 1e12) : f.sort === 'high' ? (pv(b) ?? -1) - (pv(a) ?? -1) : ts(b.created_at) - ts(a.created_at)));
   const lv = f.view === 'list' && items.length; $('#grid').hidden = !!lv; $('#list').hidden = !lv;
-  if (lv) $('#list').innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Gen</th><th>Price (RM)</th><th>Status</th><th>Seller</th><th>Contact</th><th>Notes</th><th>Photo</th></tr></thead><tbody>${items.map(l => { const p = sellerOf(l); return `<tr data-item="${esc(l.id)}"${l.status !== 'active' ? ' class="sold"' : ''}><td>${dmy(l.created_at)}</td><td><b>${esc(l.title)}</b>${l.kind !== 'sell' ? ` <span class="rib t-${esc(l.kind)}">${KINDS[l.kind]}</span>` : ''}</td><td><span class="gens">${gensHTML(l.gens)}</span></td><td class="pr">${l.price != null ? Number(l.price).toLocaleString('en-MY') : 'Offer'}</td><td>${l.status === 'active' ? 'Available' : `<span class="rib st-${l.status}">${STATUS[l.status]}</span>`}</td><td>${esc(p.handle)}</td><td>${!S.user ? '<span class="mut">Sign in</span>' : waLink(p.wa) ? `<a class="walink" href="${esc(waLink(p.wa, `Hi ${p.handle}, I'm interested in your MX5MY Marketplace post: ${l.title}\n${listingUrl(l.id)}`))}" target="_blank" rel="noopener">WHATSAPP</a> <small>${esc(waLabel(p.wa))}</small>` : '<span class="mut">none</span>'}</td><td class="nt">${esc(l.description)}</td><td>${(l.photos || []).length ? 'Yes' : 'No'}</td></tr>`; }).join('')}</tbody></table>`;
+  if (lv) $('#list').innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Gen</th><th>Price (RM)</th><th>Status</th><th>Seller</th><th>Contact</th><th>Notes</th><th>Photo</th></tr></thead><tbody>${items.map(l => { const p = sellerOf(l); return `<tr data-item="${esc(l.id)}"${l.status !== 'active' ? ' class="sold"' : ''}><td>${dmy(l.created_at)}</td><td><b>${esc(l.title)}</b>${l.kind !== 'sell' ? ` <span class="rib t-${esc(l.kind)}">${KINDS[l.kind]}</span>` : ''}</td><td><span class="gens">${gensHTML(l.gens)}</span></td><td class="pr">${l.kind === 'trade' ? `<span class="swapc">Swap: ${esc(l.trade_for || 'open')}</span>` : l.price != null ? Number(l.price).toLocaleString('en-MY') : 'Offer'}</td><td>${l.status === 'active' ? 'Available' : `<span class="rib st-${l.status}">${STATUS[l.status]}</span>`}</td><td>${esc(p.handle)}</td><td>${!S.user ? '<span class="mut">Sign in</span>' : waLink(p.wa) ? `<a class="walink" href="${esc(waLink(p.wa, `Hi ${p.handle}, I'm interested in your MX5MY Marketplace post: ${l.title}\n${listingUrl(l.id)}`))}" target="_blank" rel="noopener">WHATSAPP</a> <small>${esc(waLabel(p.wa))}</small>` : '<span class="mut">none</span>'}</td><td class="nt">${esc(l.description)}</td><td>${(l.photos || []).length ? 'Yes' : 'No'}</td></tr>`; }).join('')}</tbody></table>`;
   $('#grid').innerHTML = items.length ? items.map(card).join('') : `<div class="empty pan">${px('crate')}<p>${!S.loaded ? 'Loading the shelf…' : all.length ? 'Nothing matches those filters.' : 'The shelf is empty. Be the first to list a part.'}</p>${S.loaded && !all.length ? '<button class="btn yel" type="button" data-list>+ LIST AN ITEM</button>' : ''}</div>`;
   if (S.loaded) {
     const act = all.filter(l => l.status === 'active').length, live = S.listings.filter(l => l.kind === 'auction' && !auc(l).ended).length, open = S.gbs.filter(g => gbState(g).open).length;
@@ -205,7 +206,7 @@ ${a.ended ? `<p class="win">${winner ? `Won by <b>${esc(winner.handle)}</b>${a.w
   }
   openModal(`${gallery(l.photos, `<div class="ph" style="--c:${GCOL[(l.gens || [])[0]] || '#2f6fdf'}">${px(l.kind === 'auction' ? 'gavel' : catOf(l.category).i)}</div>`)}
 <div class="dh"><span class="rib t-${esc(l.kind)}">${KINDS[l.kind]}</span>${l.kind === 'auction' ? '<span class="rib beta-rib">BETA</span>' : ''}${l.status !== 'active' ? `<span class="rib st-${l.status}">${STATUS[l.status]}</span>` : ''}${l.is_test ? '<span class="rib tst">TEST</span>' : ''}</div>
-<h2 tabindex="-1">${esc(l.title)}</h2>${l.kind !== 'auction' ? `<div class="price big">${esc(priceTxt(l))}${l.negotiable && l.price != null ? ' <small>negotiable</small>' : ''}</div>` : ''}
+<h2 tabindex="-1">${esc(l.title)}</h2>${l.kind !== 'auction' ? `<div class="price big${l.kind === 'trade' ? ' swap' : ''}">${esc(priceTxt(l))}${l.negotiable && l.price != null ? ' <small>negotiable</small>' : ''}</div>` : ''}
 ${aucHTML}
 <dl class="facts"><dt>Fits</dt><dd>${gensHTML(l.gens) || 'Not specified'}</dd><dt>Category</dt><dd>${catOf(l.category).n}</dd>${l.condition ? `<dt>Condition</dt><dd>${esc(l.condition)}</dd>` : ''}${l.state ? `<dt>Location</dt><dd>${esc(l.state)}</dd>` : ''}<dt>Listed</dt><dd>${l.created_at ? ago(l.created_at) : 'From the old sheet'}</dd>${link ? `<dt>Link</dt><dd><a href="${esc(link)}" target="_blank" rel="noopener nofollow">${esc(link.replace(/^https:\/\//, '').slice(0, 48))}${link.length > 56 ? '…' : ''}</a></dd>` : ''}</dl>
 ${l.description ? `<p class="desc">${esc(l.description)}</p>` : ''}
@@ -321,17 +322,18 @@ function profileForm(first) {
 
 function listingForm(edit, kind) {
   if (!canPost()) return;
-  if (edit) S.draft = { id: edit.id, kind: edit.kind, title: edit.title, price: edit.price ?? '', negotiable: edit.negotiable, gens: [...(edit.gens || [])], category: edit.category, condition: edit.condition || 'Used, good', state: edit.state || '', description: edit.description || '', link: edit.link || '', photos: [...(edit.photos || [])], start_price: edit.start_price ?? '', buy_now: edit.buy_now ?? '', min_increment: edit.min_increment ?? 10, ends_at: edit.ends_at ? toLocalInput(ts(edit.ends_at)) : '', is_test: edit.is_test, hasBids: bidsFor(edit.id).length > 0 };
-  else if (!S.draft || S.draft.id) S.draft = { kind: kind || 'sell', title: '', price: '', negotiable: true, gens: S.me.gens.slice(0, 1), category: '', condition: 'Used, good', state: S.me.state || '', description: '', link: '', photos: [], start_price: '', buy_now: '', min_increment: 10, ends_at: toLocalInput(Date.now() + 7 * 864e5).slice(0, 11) + '21:00', is_test: false };
+  if (edit) S.draft = { id: edit.id, kind: edit.kind, title: edit.title, price: edit.price ?? '', trade_for: edit.trade_for || '', negotiable: edit.negotiable, gens: [...(edit.gens || [])], category: edit.category, condition: edit.condition || 'Used, good', state: edit.state || '', description: edit.description || '', link: edit.link || '', photos: [...(edit.photos || [])], start_price: edit.start_price ?? '', buy_now: edit.buy_now ?? '', min_increment: edit.min_increment ?? 10, ends_at: edit.ends_at ? toLocalInput(ts(edit.ends_at)) : '', is_test: edit.is_test, hasBids: bidsFor(edit.id).length > 0 };
+  else if (!S.draft || S.draft.id) S.draft = { kind: kind || 'sell', title: '', price: '', trade_for: '', negotiable: true, gens: S.me.gens.slice(0, 1), category: '', condition: 'Used, good', state: S.me.state || '', description: '', link: '', photos: [], start_price: '', buy_now: '', min_increment: 10, ends_at: toLocalInput(Date.now() + 7 * 864e5).slice(0, 11) + '21:00', is_test: false };
   if (kind && !edit) S.draft.kind = kind;
   const d = S.draft, locked = d.hasBids;
   S.mk = 'item';
   openModal(`<form id="f" class="form" data-kind="${esc(d.kind)}" novalidate><h2 tabindex="-1">${d.id ? 'EDIT LISTING' : 'NEW LISTING'}</h2>
 ${d.id ? '' : `<label class="lbl">I WANT TO</label>${chipsHTML('kind', [['sell', 'SELL'], ['trade', 'TRADE'], ['want', 'BUY (WANTED)'], ['auction', 'AUCTION']], d.kind)}`}
 <label class="lbl" for="f-title">WHAT IS IT?</label><input id="f-title" name="title" maxlength="80" placeholder="e.g. NB hardtop, black, with latches" value="${esc(d.title)}">
-<div class="nonauc"><div class="row2"><div><label class="lbl" for="f-price">PRICE (RM) <small>empty = offers</small></label><input id="f-price" name="price" inputmode="decimal" placeholder="e.g. 1500" value="${esc(d.price)}"></div>
+<div class="nonauc"><div class="tradef"><label class="lbl" for="f-swap">SWAP FOR <small>what do you want in return?</small></label><input id="f-swap" name="trade_for" maxlength="200" placeholder="e.g. NB hardtop, or ND RS seats" value="${esc(d.trade_for || '')}"></div>
+<div class="row2"><div class="pricef"><label class="lbl" for="f-price">${d.kind === 'want' ? 'BUDGET (RM)' : 'PRICE (RM)'} <small>empty = offers</small></label><input id="f-price" name="price" inputmode="decimal" placeholder="e.g. 1500" value="${esc(d.price)}"></div>
 <div><label class="lbl" for="f-cond">CONDITION</label><select id="f-cond" name="condition">${COND.map(c => `<option${c === d.condition ? ' selected' : ''}>${c}</option>`).join('')}</select></div></div>
-<label class="chk"><input type="checkbox" id="f-neg" name="negotiable"${d.negotiable ? ' checked' : ''}> Price is negotiable</label></div>
+<label class="chk pricef"><input type="checkbox" id="f-neg" name="negotiable"${d.negotiable ? ' checked' : ''}> Price is negotiable</label></div>
 <div class="aucf"><p class="hint"><span class="beta">BETA</span> Auctions are new. Bid alerts only show in the bell inside the site for now, so remind bidders to check back before closing time.</p><p class="hint">${locked ? 'Bidding has started, so the auction terms are locked.' : 'Members bid until the closing time. The top bid wins and the listing becomes RESERVED for them. If you set a buy-now price, a bid at or above it wins straight away.'}</p>
 <div class="row2"><div><label class="lbl" for="f-sp">STARTING BID (RM)</label><input id="f-sp" name="start_price" inputmode="decimal" placeholder="e.g. 100" value="${esc(d.start_price)}"${locked ? ' disabled' : ''}></div>
 <div><label class="lbl" for="f-bn">BUY-NOW PRICE <small>optional</small></label><input id="f-bn" name="buy_now" inputmode="decimal" placeholder="No buy-now" value="${esc(d.buy_now)}"${locked ? ' disabled' : ''}></div></div>
@@ -346,7 +348,7 @@ ${d.id ? '' : `<label class="lbl">I WANT TO</label>${chipsHTML('kind', [['sell',
 <label class="lbl">PHOTOS <small>up to 6, pick several at once. Resized on your phone before upload.</small></label><div class="thumbs" id="thumbs"></div>
 ${isAdmin() && !d.id ? `<label class="chk"><input type="checkbox" name="is_test"${d.is_test ? ' checked' : ''}> Test post (only admins can see it)</label>` : ''}
 <div class="mfoot">${d.id ? '<button type="button" class="btn ghost" data-x>Cancel</button>' : '<button type="button" class="btn ghost" data-discard="draft">Discard</button>'}<button class="btn yel" type="submit">${d.id ? 'SAVE' : d.kind === 'auction' ? 'START AUCTION ▶' : 'POST IT ▶'}</button></div></form>`,
-    r => bindForm(r, d, saveListing, 6, n => { if (n === 'kind') { $('#f', r).dataset.kind = d.kind; $('[type=submit]', r).textContent = d.kind === 'auction' ? 'START AUCTION ▶' : 'POST IT ▶'; } saveDrafts(); }));
+    r => bindForm(r, d, saveListing, 6, n => { if (n === 'kind') { $('#f', r).dataset.kind = d.kind; const pl = $('[for=f-price]', r); if (pl) pl.firstChild.textContent = d.kind === 'want' ? 'BUDGET (RM) ' : 'PRICE (RM) '; $('[type=submit]', r).textContent = d.kind === 'auction' ? 'START AUCTION ▶' : 'POST IT ▶'; } saveDrafts(); }));
 }
 const num = v => { const s = String(v ?? '').replace(/[^\d.]/g, ''); return s ? Number(s) : null; };
 async function saveListing(r) {
@@ -364,7 +366,11 @@ async function saveListing(r) {
       if (end > Date.now() + 30 * 864e5) return toast('Auctions can run for up to 30 days');
       Object.assign(row, { start_price: sp, buy_now: bn, min_increment: inc, ends_at: new Date(end).toISOString() });
     }
-  } else Object.assign(row, { price: num(d.price), negotiable: !!d.negotiable });
+  } else if (d.kind === 'trade') {
+    const sw = String(d.trade_for || '').trim();
+    if (!sw) { toast('Say what you want to swap for'); $('#f-swap', r)?.focus(); return; }
+    Object.assign(row, { trade_for: sw.slice(0, 200), price: null, negotiable: false });
+  } else Object.assign(row, { price: num(d.price), negotiable: !!d.negotiable, trade_for: null });
   let res;
   if (d.id) res = await sb.from('listings').update(row).eq('id', d.id).select('id').single();
   else res = await sb.from('listings').insert({ ...row, kind: d.kind, owner_id: uid(), is_test: isAdmin() && !!d.is_test }).select('id').single();
