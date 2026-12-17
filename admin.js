@@ -32,18 +32,18 @@ function overview() {
     ['Available', L.filter(l => l.status === 'active' && l.kind !== 'auction').length], ['Reserved', L.filter(l => l.status === 'reserved').length], ['Sold', L.filter(l => l.status === 'sold').length],
     ['Live auctions', live], ['From old sheet', L.filter(l => l.legacy).length], ['Comments', A.comments.length], ['Open group buys', A.gbs.filter(g => g.status === 'open').length], ['Test posts', L.filter(l => l.is_test).length + A.gbs.filter(g => g.is_test).length]];
   app.innerHTML = `<h1 class="ptitle">Club control room</h1><div class="stats">${s.map(([k, v]) => `<div class="stat pan"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-<div class="box pan"><h2>Newest members</h2>${A.members.slice(0, 8).map(m => `<p>${esc(m.handle)} <span class="mut">· ${esc(m.email || '')} · joined ${ago(m.created_at)}</span></p>`).join('') || '<p class="mut">No members yet.</p>'}</div>
+<div class="box pan"><h2>Newest members</h2>${A.members.slice(0, 8).map(m => `<p>${esc(m.handle)} <span class="mut">· joined ${ago(m.created_at)}</span></p>`).join('') || '<p class="mut">No members yet.</p>'}</div>
 <div class="box pan"><h2>Latest comments</h2>${A.comments.slice(0, 6).map(c => `<p><b>${esc(h(c.author_id))}</b> on <a href="index.html?l=${esc(c.listing_id)}">${esc(A.listings.find(l => l.id === c.listing_id)?.title || 'listing')}</a>: ${esc(c.body.slice(0, 120))}</p>`).join('') || '<p class="mut">No comments yet.</p>'}</div>`;
 }
 
 function members() {
   const q = A.q.toLowerCase();
-  const rows = A.members.filter(m => !q || (m.handle + ' ' + (m.email || '') + ' ' + (m.whatsapp || '')).toLowerCase().includes(q));
+  const rows = A.members.filter(m => !q || (m.handle + ' ' + (m.whatsapp || '')).toLowerCase().includes(q));
   app.innerHTML = `<h1 class="ptitle">Members (${A.members.length})</h1>
-<div class="filters pan"><input class="search" id="aq" type="search" placeholder="Search handle, email or phone" value="${esc(A.q)}" aria-label="Search members"></div>
-<div class="tbl pan"><table class="at"><thead><tr><th>Handle</th><th>Email</th><th>WhatsApp</th><th>Joined</th><th>Last sign-in</th><th>Posts</th><th>Comments</th><th>Role</th><th>Actions</th></tr></thead><tbody>
-${rows.map(m => `<tr class="${m.banned ? 'banned' : ''}"><td><b>${esc(m.handle)}</b>${m.banned ? ' <span class="rib t-want">BLOCKED</span>' : ''}</td><td>${esc(m.email || '')}</td><td>${waLink(m.whatsapp) ? `<a class="walink" href="${waLink(m.whatsapp)}" target="_blank" rel="noopener">WA</a> ${esc(waLabel(m.whatsapp))}` : '<span class="mut">none</span>'}</td><td>${dmy(m.created_at)}</td><td>${ago(m.last_sign_in)}</td><td>${m.listings}</td><td>${m.comments}</td><td>${m.role === 'admin' ? '<span class="rib">ADMIN</span>' : 'member'}</td>
-<td class="act">${m.id === A.user.id ? '<span class="mut">you</span>' : `<button class="btn${m.banned ? '' : ' red'}" type="button" data-a="ban" data-id="${m.id}">${m.banned ? 'Unblock' : 'Block'}</button> <button class="btn" type="button" data-a="role" data-id="${m.id}">${m.role === 'admin' ? 'Remove admin' : 'Make admin'}</button> <button class="btn ghost" type="button" data-a="theirs" data-id="${m.id}">Posts</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="mut">No members match.</td></tr>'}
+<div class="filters pan"><input class="search" id="aq" type="search" placeholder="Search handle or phone" value="${esc(A.q)}" aria-label="Search members"></div>
+<div class="tbl pan"><table class="at"><thead><tr><th>Handle</th><th>WhatsApp</th><th>Joined</th><th>Last sign-in</th><th>Posts</th><th>Comments</th><th>Role</th><th>Actions</th></tr></thead><tbody>
+${rows.map(m => `<tr class="${m.banned ? 'banned' : ''}"><td><b>${esc(m.handle)}</b>${m.banned ? ' <span class="rib t-want">BLOCKED</span>' : ''}</td><td>${waLink(m.whatsapp) ? `<a class="walink" href="${waLink(m.whatsapp)}" target="_blank" rel="noopener">WA</a> ${esc(waLabel(m.whatsapp))}` : '<span class="mut">none</span>'}</td><td>${dmy(m.created_at)}</td><td>${ago(m.last_sign_in)}</td><td>${m.listings}</td><td>${m.comments}</td><td>${m.role === 'admin' ? '<span class="rib">ADMIN</span>' : 'member'}</td>
+<td class="act">${m.id === A.user.id ? '<span class="mut">you</span>' : `<button class="btn${m.banned ? '' : ' red'}" type="button" data-a="ban" data-id="${m.id}">${m.banned ? 'Unblock' : 'Block'}</button> <button class="btn" type="button" data-a="role" data-id="${m.id}">${m.role === 'admin' ? 'Remove admin' : 'Make admin'}</button> <button class="btn ghost" type="button" data-a="theirs" data-id="${m.id}">Posts</button> <button class="btn ghost" type="button" data-a="pw" data-id="${m.id}">New device key</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No members match.</td></tr>'}
 </tbody></table></div>
 <p class="emptyl">Blocking stops someone posting, bidding, commenting and joining group buys. Their existing posts stay up until you delete them.</p>`;
   $('#aq').oninput = e => { A.q = e.target.value; const p = e.target.selectionStart; members(); const n = $('#aq'); n.focus(); n.setSelectionRange(p, p); };
@@ -117,6 +117,18 @@ app.addEventListener('click', async e => {
     switch (k) {
       case 'ban': { const m = A.members.find(x => x.id === id); if (!m.banned && !twice(b)) return; r = await sb.from('profiles').update({ banned: !m.banned }).eq('id', id); break; }
       case 'role': { const m = A.members.find(x => x.id === id); if (!twice(b)) return; r = await sb.from('profiles').update({ role: m.role === 'admin' ? 'member' : 'admin' }).eq('id', id); break; }
+      case 'pw': {
+        const m = A.members.find(x => x.id === id);
+        MX.openModal(`<form id="pwf" class="form" novalidate><h2 tabindex="-1">NEW DEVICE KEY</h2><p>For members who lost their phone or cleared their browser. This makes a new key for <b>${esc(m.handle)}</b>; send it to them on WhatsApp. On their device they tap <b>SIGN IN → I ALREADY JOINED</b> and type their handle and this key. Their old key stops working.</p>
+<label class="lbl" for="npw">NEW DEVICE KEY</label><input id="npw" type="text" autocomplete="off" style="letter-spacing:.12em;font-weight:700" value="${esc(MX.newKey())}"><p class="hint" id="pwerr"></p>
+<div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit">SET KEY</button></div></form>`, r => {
+          $('#pwf', r).onsubmit = async ev => { ev.preventDefault(); const pw = $('#npw', r).value.trim();
+            const { error } = await sb.rpc('admin_set_password', { p_user: id, p_password: pw });
+            if (error) { $('#pwerr', r).textContent = errText(error); $('#pwerr', r).style.color = 'var(--red)'; return; }
+            MX.closeModal(); toast(`Send ${m.handle} their device key on WhatsApp: ${pw}`); };
+        });
+        return;
+      }
       case 'theirs': A.lf = 'owner:' + id; A.q = ''; A.view = 'listings'; location.hash = 'listings'; return;
       case 'test': { const l = A.listings.find(x => x.id === id); r = await sb.from('listings').update({ is_test: !l.is_test }).eq('id', id); break; }
       case 'delL': if (!twice(b)) return; r = await sb.from('listings').delete().eq('id', id); break;
@@ -148,8 +160,10 @@ addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['o
 async function boot() {
   $('#logoCar').innerHTML = px('car', '#ffce3a');
   if (!sb) { app.innerHTML = `<p class="emptyl">Setup needed: ${esc(window.MX.setupProblem || 'add your Supabase details to config.js (see README).')}</p>`; return; }
-  const { data: { session } } = await sb.auth.getSession(); A.user = session?.user || null;
-  if (!A.user) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>Admins only. Sign in with your admin account.</p><button class="btn yel" type="button" id="si">SIGN IN</button></div>`; $('#si').onclick = () => signInModal(() => location.reload()); return; }
+  let { data: { session } } = await sb.auth.getSession();
+  if (!session && await MX.autoSignIn()) ({ data: { session } } = await sb.auth.getSession());
+  A.user = session?.user || null;
+  if (!A.user) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>Admins only. Sign in with your admin account.</p><button class="btn yel" type="button" id="si">SIGN IN</button></div>`; $('#si').onclick = () => signInModal(() => location.reload(), 'Admins only. Type your handle and a device key (from Garage → Use on another device on your phone).'); return; }
   const { data: me } = await sb.from('profiles').select('*').eq('id', A.user.id).maybeSingle(); A.me = me;
   if (!me || me.role !== 'admin' || me.banned) { app.innerHTML = `<div class="empty pan">${px('garage')}<p>This account isn't an admin. See README step 6 for making yourself admin.</p><a class="btn" href="index.html">Back to the site</a></div>`; return; }
   const v = location.hash.slice(1); if (['overview', 'members', 'listings', 'comments', 'gbs', 'tests'].includes(v)) A.view = v;

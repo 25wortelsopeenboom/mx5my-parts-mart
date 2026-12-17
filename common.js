@@ -123,41 +123,82 @@ function openModal(html, mount) {
 function closeModal() { $('#modal').hidden = true; document.body.classList.remove('lock'); window.dispatchEvent(new Event('mx5my:modalclosed')); }
 function twice(b) { if (b.dataset.armed) return true; b.dataset.armed = 1; const t = b.textContent; b.textContent = 'Tap again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; } }, 3000); return false; }
 
-// ---- sign in with a 6-digit email code ----
-function signInModal(onDone, note) {
-  if (!sb) { toast('The site is not connected to Supabase yet (see config.js).'); return; }
-  openModal(`<form id="sf" class="form" novalidate>
-    <div class="insert"><span class="bigcar">${px('car', '#e2353d')}</span><h2 tabindex="-1">SIGN IN</h2>
-    <p>${esc(note || 'Members sign in with their email. We send you a code, no password needed.')}</p></div>
-    <label class="lbl" for="s-email">EMAIL</label><input id="s-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-    <div id="s-code-wrap" hidden><label class="lbl" for="s-code">CODE FROM YOUR EMAIL</label><input id="s-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><p class="hint">Check spam if it hasn't arrived after a minute.</p></div>
+// ---- sign in / join with just a handle ----
+// Joining needs only a handle + WhatsApp. A random device key is created and kept in
+// this browser, so members never type a password. To use another phone or laptop they
+// get a short device key (Garage) or an admin makes one (admin page).
+// Supabase needs an email-shaped login name: members never see it and nothing is emailed.
+const LOGIN_DOMAIN = 'members.mx5my.app';
+const KEY_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newKey = () => { const a = new Uint32Array(8); crypto.getRandomValues(a); const s = [...a].map(n => KEY_ABC[n % KEY_ABC.length]).join(''); return s.slice(0, 4) + '-' + s.slice(4); };
+const normKey = v => { const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4) : String(v || '').trim(); };
+const saveKey = (handle, key) => { try { localStorage.setItem('mx5my-login', JSON.stringify({ handle, key })); } catch { } };
+const savedKey = () => { try { return JSON.parse(localStorage.getItem('mx5my-login') || 'null'); } catch { return null; } };
+const forgetKey = () => { try { localStorage.removeItem('mx5my-login'); } catch { } };
+async function signInWithKey(handle, key) {
+  const { data: email, error: e1 } = await sb.rpc('login_email', { p_handle: handle });
+  if (e1) throw e1;
+  if (!email) return { notFound: true };
+  const { error } = await sb.auth.signInWithPassword({ email, password: normKey(key) });
+  if (error) return { badKey: true, error };
+  saveKey(handle, normKey(key)); return { ok: true };
+}
+// Sign back in silently if this browser has a saved key but the session was lost.
+async function autoSignIn() { const s = savedKey(); if (!sb || !s?.handle || !s?.key) return false; try { return !!(await signInWithKey(s.handle, s.key)).ok; } catch { return false; } }
+// Make a fresh device key for the signed-in member (old keys stop working).
+async function rotateKey(handle) { const key = newKey(); const { error } = await sb.auth.updateUser({ password: key }); if (error) throw error; saveKey(handle, key); return key; }
+
+function signInModal(onDone, note, startJoin) {
+  if (!sb) { toast('The site is not connected to the database yet (see config.js).'); return; }
+  let mode = startJoin ? 'join' : 'in';
+  const draw = () => openModal(`<form id="sf" class="form" novalidate autocomplete="off">
+    <div class="insert"><span class="bigcar">${px('car', '#e2353d')}</span><h2 tabindex="-1">${mode === 'join' ? 'JOIN THE MARKETPLACE' : 'SIGN IN ON THIS DEVICE'}</h2>
+    <p>${esc(note || (mode === 'join' ? 'Just a handle and your WhatsApp. No password, no email. This browser remembers you.' : 'Type your handle and the device key from your other phone or computer (Garage → Use on another device), or from a club admin.'))}</p></div>
+    <div class="seg" role="tablist" style="margin:6px 0 4px"><button type="button" class="chip" data-mode="join" aria-pressed="${mode === 'join'}">NEW MEMBER</button><button type="button" class="chip" data-mode="in" aria-pressed="${mode === 'in'}">I ALREADY JOINED</button></div>
+    <label class="lbl" for="s-handle">HANDLE</label><input id="s-handle" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="e.g. popup_pete">
+    ${mode === 'join' ? '<p class="hint">3 to 16 letters, numbers or _. This is how the club sees you.</p><label class="lbl" for="s-wa">WHATSAPP PHONE NUMBER</label><input id="s-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789"><p class="hint" id="s-wa-ok">So members can WhatsApp or call you about your posts. Only signed-in members see it.</p>'
+      : '<label class="lbl" for="s-key">DEVICE KEY</label><input id="s-key" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="e.g. K7QM-3XRA" style="text-transform:uppercase;letter-spacing:.12em"><p class="hint">Lost access to your old device? Ask a club admin for a new key on WhatsApp.</p>'}
     <p class="hint" id="s-err"></p>
-    <div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit" id="s-go">SEND CODE</button></div></form>`, r => {
-    const f = $('#sf', r); let sent = false;
+    <div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit" id="s-go">${mode === 'join' ? 'JOIN ▶' : 'SIGN IN ▶'}</button></div></form>`, r => {
+    const f = $('#sf', r), err = $('#s-err', r);
+    $$('[data-mode]', r).forEach(b => b.onclick = () => { const h = $('#s-handle', r).value; mode = b.dataset.mode; draw(); $('#s-handle').value = h; });
+    const waIn = $('#s-wa', r); if (waIn) waIn.oninput = () => { const k = $('#s-wa-ok', r), c = waId(waIn.value); k.style.color = c ? 'var(--grn)' : 'var(--mut)'; k.textContent = c ? `Members will reach you at ${waLabel(waIn.value)} on WhatsApp.` : 'Keep typing: your full mobile number, e.g. 012-345 6789.'; };
     f.addEventListener('submit', async e => {
-      e.preventDefault(); const b = $('#s-go', r), err = $('#s-err', r); const email = $('#s-email', r).value.trim();
-      if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a valid email.'; return; }
+      e.preventDefault(); const b = $('#s-go', r); const handle = $('#s-handle', r).value.trim();
+      const fail = m => { err.textContent = m; err.style.color = 'var(--red)'; };
+      if (!/^[A-Za-z0-9_]{3,16}$/.test(handle)) return fail('Handles are 3 to 16 letters, numbers or _');
       b.disabled = true; err.textContent = '';
       try {
-        if (!sent) {
-          const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-          if (error) throw error;
-          sent = true; $('#s-code-wrap', r).hidden = false; $('#s-email', r).readOnly = true; b.textContent = 'SIGN IN ▶'; $('#s-code', r).focus();
-          toast('Code sent to ' + email);
+        if (mode === 'in') {
+          const key = $('#s-key', r).value;
+          if (normKey(key).length !== 9) return fail('Device keys look like K7QM-3XRA (8 letters and numbers).');
+          const res = await signInWithKey(handle, key);
+          if (res.notFound) return fail(`No member called "${handle}". Check the spelling, or tap NEW MEMBER.`);
+          if (res.badKey) return fail(/invalid/i.test(res.error.message) ? "That key doesn't match. Keys change each time a new one is made, so use the latest one." : errText(res.error));
         } else {
-          const token = $('#s-code', r).value.replace(/\D/g, '');
-          if (token.length < 6) { err.textContent = 'Enter the code from your email.'; return; }
-          const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+          const w = waStore(waIn.value);
+          if (!w) return fail('Enter the phone number your WhatsApp is on, e.g. 012-345 6789.');
+          const { data: taken, error: e0 } = await sb.rpc('handle_taken', { p_handle: handle });
+          if (e0) throw e0;
+          if (taken) return fail('That handle is taken. Try another, or tap I ALREADY JOINED.');
+          const key = newKey(), email = `${handle.toLowerCase()}@${LOGIN_DOMAIN}`;
+          const { data, error } = await sb.auth.signUp({ email, password: key });
           if (error) throw error;
-          closeModal(); onDone && onDone();
+          if (!data.session) return fail('Almost there: the club admin needs to turn off "Confirm email" in Supabase (README step 7). Then try again.');
+          const { error: pe } = await sb.from('profiles').insert({ id: data.user.id, handle, whatsapp: w, avatar: AVC[Math.floor(Math.random() * AVC.length)][1] });
+          if (pe) throw pe;
+          saveKey(handle, key); window.MX.justJoined = true;
+          toast(`Welcome to the marketplace, ${handle}!`);
         }
-      } catch (x) { err.textContent = errText(x); err.style.color = 'var(--red)'; }
-      finally { b.disabled = false; }
+        closeModal(); onDone && onDone();
+      } catch (x) { fail(errText(x)); }
+      finally { if (b.isConnected) b.disabled = false; }
     });
   });
+  draw();
 }
 
-window.MX = { $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, setupProblem, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal };
+window.MX = { $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, setupProblem, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal, autoSignIn, rotateKey, savedKey, forgetKey, newKey };
 
 // modal close on backdrop, ×, Escape
 document.addEventListener('click', e => { const m = $('#modal'); if (!m || m.hidden) return; if (e.target === m || e.target.closest('#modal [data-x]')) closeModal(); });

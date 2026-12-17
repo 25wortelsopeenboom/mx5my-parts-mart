@@ -1,5 +1,6 @@
 // MX5MY Parts Mart: main app
 (function () {
+const { autoSignIn, rotateKey, savedKey, forgetKey } = window.MX;
 const { $, $$, esc, px, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, sb, photoUrl, toast, errText, uploadPhoto, openModal, closeModal, twice, signInModal } = window.MX;
 
 const LCOLS = 'id,owner_id,kind,title,price,negotiable,gens,category,condition,state,description,photos,link,status,start_price,buy_now,min_increment,ends_at,closed_at,winner_id,legacy,seller_name,is_test,created_at,updated_at';
@@ -143,12 +144,12 @@ function rowItem(l) { return `<button class="rowi pan" type="button" data-item="
 function rowGb(g) { return `<button class="rowi pan" type="button" data-gb="${esc(g.id)}"><span class="rthumb">${g.photos?.[0] ? `<img src="${esc(photoUrl(g.photos[0]))}" alt="">` : `<span class="ph" style="--c:#9a4fd0">${px('group')}</span>`}</span><span class="rt"><b>${esc(g.title)}</b><small>${gbUnits(g)}/${g.max_slots || g.min_slots} slots · ${gbState(g).t}</small></span></button>`; }
 function renderGarage() {
   const el = $('#garageBody');
-  if (!S.user) { el.innerHTML = `<div class="empty pan">${px('garage')}<p>Sign in to get your own garage: a handle, your listings, auctions and group buys.</p><button class="btn yel" type="button" data-signin>SIGN IN</button></div>`; return; }
+  if (!S.user) { el.innerHTML = `<div class="empty pan">${px('garage')}<p>Sign in to get your own garage: a handle, your listings, auctions and group buys.</p><button class="btn yel" type="button" data-join>JOIN</button> <button class="btn" type="button" data-signin>SIGN IN</button></div>`; return; }
   const p = S.me, pp = prof(uid());
   const mine = S.listings.filter(l => l.owner_id === uid()), org = S.gbs.filter(g => g.organiser_id === uid()), joined = S.gbs.filter(g => g.organiser_id !== uid() && gbJoins(g).some(j => j.user_id === uid()));
   const bidOn = S.listings.filter(l => l.kind === 'auction' && l.owner_id !== uid() && bidsFor(l.id).some(b => b.bidder_id === uid()));
   const sec = (t, arr, fn, empty) => `<section><h3 class="sh">${t} <span>${arr.length}</span></h3>${arr.length ? `<div class="rows">${arr.map(fn).join('')}</div>` : `<p class="emptyl">${empty}</p>`}</section>`;
-  el.innerHTML = `<section class="pan profc">${p ? `<span class="av xl">${px('car', pp.av)}</span><h2>${esc(pp.handle)}</h2>${p.role === 'admin' ? '<span class="rib">ADMIN</span>' : ''}<div class="gens">${gensHTML(pp.gens) || '<span class="mut">No gens picked</span>'}</div><p class="mut">${esc(pp.state || 'Location not set')} · ${pp.wa ? 'WhatsApp on' : 'No WhatsApp yet'}</p><div class="frow"><button class="btn" type="button" data-prof>EDIT PROFILE</button>${p.role === 'admin' ? '<a class="btn yel" href="admin.html">ADMIN PAGE</a>' : ''}<button class="btn ghost" type="button" data-signout>Sign out</button></div>`
+  el.innerHTML = `<section class="pan profc">${p ? `<span class="av xl">${px('car', pp.av)}</span><h2>${esc(pp.handle)}</h2>${p.role === 'admin' ? '<span class="rib">ADMIN</span>' : ''}<div class="gens">${gensHTML(pp.gens) || '<span class="mut">No gens picked</span>'}</div><p class="mut">${esc(pp.state || 'Location not set')} · ${pp.wa ? 'WhatsApp on' : 'No WhatsApp yet'}</p><div class="frow"><button class="btn" type="button" data-prof>EDIT PROFILE</button>${p.role === 'admin' ? '<a class="btn yel" href="admin.html">ADMIN PAGE</a>' : ''}<button class="btn" type="button" data-device>USE ON ANOTHER DEVICE</button><button class="btn ghost" type="button" data-signout>Sign out</button></div>`
     : `<span class="av xl">${px('car', '#e2353d')}</span><h2>NEW DRIVER</h2><p class="mut">Pick a handle to start listing.</p><button class="btn yel" type="button" data-prof>PRESS START</button><button class="btn ghost" type="button" data-signout>Sign out</button>`}</section>
 ${sec('MY LISTINGS', mine.sort((a, b) => ts(b.created_at) - ts(a.created_at)), rowItem, 'Nothing listed. Clear out that spare parts shelf.')}
 ${sec("AUCTIONS I'VE BID ON", bidOn, rowItem, 'No bids yet.')}
@@ -158,7 +159,7 @@ ${sec("GROUP BUYS I'M IN", joined, rowGb, "You haven't joined any yet.")}`;
 function renderMe() {
   const pp = prof(uid());
   $('#meAv').innerHTML = px('car', S.me ? pp.av : '#ffce3a');
-  $('#meName').textContent = S.me ? pp.handle : S.user ? 'PRESS START' : 'SIGN IN';
+  $('#meName').textContent = S.me ? pp.handle : S.user ? 'PRESS START' : 'JOIN / SIGN IN';
   $('#bellBtn').hidden = !S.user;
 }
 function renderBell() { const n = S.notes.filter(x => !x.read).length; $('#bellN').hidden = !n; $('#bellN').textContent = n > 9 ? '9+' : n; }
@@ -220,7 +221,7 @@ ${mine || isAdmin() ? `<button class="btn ghost" type="button" data-act="del">De
 <div id="clist" class="clist">${commentsHTML(l)}</div>
 ${S.user && S.me && !S.me.banned ? `<form id="cf" class="cform" novalidate><textarea id="cbody" rows="2" maxlength="1000" placeholder="Ask a question or leave a comment…" aria-label="Comment"></textarea><button class="btn yel" type="submit">POST</button></form>`
   : S.user && !S.me ? '<p class="hint"><button class="btn" type="button" data-prof>PICK A HANDLE TO COMMENT</button></p>'
-  : !S.user ? '<p class="hint"><button class="btn" type="button" data-signin>SIGN IN TO COMMENT</button></p>' : ''}`, r => {
+  : !S.user ? '<p class="hint"><button class="btn" type="button" data-signin>SIGN IN TO COMMENT</button> <button class="btn ghost" type="button" data-join>Join</button></p>' : ''}`, r => {
     const cf = $('#cf', r);
     cf && cf.addEventListener('submit', async e => {
       e.preventDefault(); const t = $('#cbody', r), body = t.value.trim(); if (!body || S.busy) return; S.busy = true;
@@ -401,6 +402,26 @@ ${isAdmin() && !d.id ? `<label class="chk"><input type="checkbox" name="is_test"
   }, 3, saveDrafts));
 }
 
+// ---------- devices ----------
+function deviceModal() {
+  S.mk = 'device';
+  openModal(`<h2 tabindex="-1">USE ON ANOTHER DEVICE</h2>
+<p>To sign in on another phone or computer, make a device key here, then on the other device tap <b>SIGN IN → I ALREADY JOINED</b> and type your handle and the key.</p>
+<p class="hint">Each new key replaces the last one. This device stays signed in.</p>
+<div id="keyOut"></div>
+<div class="mfoot"><button class="btn ghost" type="button" data-x>Close</button><button class="btn yel" type="button" id="mkKey">MAKE A DEVICE KEY</button></div>`, r => {
+    $('#mkKey', r).onclick = async e => { e.target.disabled = true; try { const k = await rotateKey(S.me.handle); $('#keyOut', r).innerHTML = `<div class="keybox"><small>HANDLE</small><b>${esc(S.me.handle)}</b><small>DEVICE KEY</small><b class="key">${esc(k)}</b></div><p class="hint">Write it down or screenshot it. You only need it when signing in on a new device.</p>`; e.target.textContent = 'MAKE ANOTHER'; } catch (x) { toast(errText(x)); } e.target.disabled = false; };
+  });
+}
+function signOutModal() {
+  S.mk = 'signout'; const s = savedKey();
+  openModal(`<h2 tabindex="-1">SIGN OUT?</h2><p>To get back in on this device you'll need your handle and a device key.</p>
+${s?.key ? `<div class="keybox"><small>HANDLE</small><b>${esc(s.handle)}</b><small>YOUR CURRENT DEVICE KEY</small><b class="key">${esc(s.key)}</b></div><p class="hint">Save this before signing out.</p>` : '<p class="hint">You can get a key from Garage → Use on another device, or from a club admin.</p>'}
+<div class="mfoot"><button class="btn ghost" type="button" data-x>Stay signed in</button><button class="btn red" type="button" id="soGo">SIGN OUT</button></div>`, r => {
+    $('#soGo', r).onclick = async () => { forgetKey(); await sb.auth.signOut(); closeModal(); toast('Signed out'); };
+  });
+}
+
 // ---------- notifications ----------
 function notesPanel() {
   S.mk = 'notes';
@@ -438,7 +459,9 @@ document.addEventListener('click', async e => {
   const gb = t.closest('[data-gb]'); if (gb) { openGb(gb.dataset.gb); return; }
   const note = t.closest('[data-note]'); if (note) { openNote(+note.dataset.note); return; }
   if (t.closest('[data-signin]')) { signInModal(afterSignIn); return; }
-  if (t.closest('[data-signout]')) { await sb.auth.signOut(); toast('Signed out'); return; }
+  if (t.closest('[data-join]')) { signInModal(afterSignIn, null, true); return; }
+  if (t.closest('[data-device]')) { deviceModal(); return; }
+  if (t.closest('[data-signout]')) { signOutModal(); return; }
   if (t.closest('[data-prof]')) { if (S.user) profileForm(!S.me); else signInModal(afterSignIn); return; }
   if (t.closest('[data-list]')) { listingForm(); return; }
   if (t.closest('[data-newauction]')) { listingForm(null, 'auction'); return; }
@@ -481,7 +504,7 @@ $('#addBtn').onclick = () => listingForm(null, S.view === 'auctions' ? 'auction'
 $('#newAuction').onclick = () => listingForm(null, 'auction');
 $('#newGb').onclick = () => gbForm();
 $('#bellBtn').onclick = () => notesPanel();
-$('#meBtn').onclick = () => { if (!S.user) signInModal(afterSignIn); else if (!S.me) profileForm(true); else location.hash = 'garage'; };
+$('#meBtn').onclick = () => { if (!S.user) signInModal(afterSignIn, null, true); else if (!S.me) profileForm(true); else location.hash = 'garage'; };
 $$('.tab[data-v]').forEach(t => t.onclick = () => { location.hash = t.dataset.v; });
 const pick = (id, fn) => $(id).addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $$('.chip', $(id)).forEach(x => x.setAttribute('aria-pressed', x === c)); fn(c.dataset.v); });
 pick('#genF', v => { S.f.gen = v; renderMarket(); fCount(); }); pick('#typeF', v => { S.f.type = v; renderMarket(); fCount(); }); pick('#stF', v => { S.f.st = v; renderMarket(); fCount(); });
@@ -499,14 +522,16 @@ setInterval(() => $$('[data-until]').forEach(e => e.textContent = left(ts(e.data
 setInterval(() => { if (S.mk !== 'item' && S.mk !== 'gbf' && S.mk !== 'prof') { renderAuctions(); renderGb(); } }, 60000);
 
 // ---------- boot ----------
-async function afterSignIn() { const { data: { session } } = await sb.auth.getSession(); S.user = session?.user || null; await loadAll(); await loadNotes(); subscribe(); if (!S.me) profileForm(true); else toast(`Welcome back, ${S.me.handle}`); }
+async function afterSignIn() { const { data: { session } } = await sb.auth.getSession(); S.user = session?.user || null; await loadAll(); await loadNotes(); subscribe(); if (!S.me) profileForm(true); else if (!window.MX.justJoined) toast(`Welcome back, ${S.me.handle}`); window.MX.justJoined = false; }
 async function boot() {
   $('#logoCar').innerHTML = px('car', '#ffce3a');
   $$('[data-ic]').forEach(e => e.innerHTML = px(e.dataset.ic, e.dataset.ic === 'group' ? '#e2353d' : '#ffce3a'));
   $('#catF').innerHTML = `<button class="chip" type="button" data-v="ALL" aria-pressed="true">ALL PARTS</button>` + CATS.map(c => `<button class="chip" type="button" data-v="${c.k}" aria-pressed="false"><span class="ci">${px(c.i)}</span>${c.n}</button>`).join('');
   route(); loadDrafts(); renderAll();
   if (!sb) { setNotice('Setup needed: ' + (window.MX.setupProblem || 'add your Supabase URL and key to config.js (see README).')); return; }
-  const { data: { session } } = await sb.auth.getSession(); S.user = session?.user || null;
+  let { data: { session } } = await sb.auth.getSession();
+  if (!session && await autoSignIn()) ({ data: { session } } = await sb.auth.getSession());
+  S.user = session?.user || null;
   sb.auth.onAuthStateChange((ev, s) => { const was = S.user?.id; S.user = s?.user || null; if (was !== S.user?.id) { S.me = null; loadAll(); loadNotes(); subscribe(); } });
   await loadAll(); await loadNotes(); subscribe();
   const qs = new URLSearchParams(location.search);
