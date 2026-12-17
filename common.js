@@ -1,0 +1,156 @@
+// Shared by the main app (index.html) and the admin page (admin.html).
+(function () {
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const PAL = { k: '#14102a', s: '#cfd5de', g: '#7b8494', r: '#e2353d', y: '#ffce3a', b: '#2f6fdf', w: '#fff6d0', o: '#e08a2c' };
+const ICON = {
+  car: ["..ww......k.....", ".kaak.....kk....", "kaaaaaaaaaaaaak.", "kaaaaaaaaaaaaaak", "kaakkkaaaaakkkak", ".kkgsgkkkkkgsgk.", "...kkk.....kkk.."],
+  wheel: ["..kkkkkk..", ".kksssskk.", "kksgssgskk", "kssskksssk", "ksskrrkssk", "ksskrrkssk", "kssskksssk", "kksgssgskk", ".kksssskk.", "..kkkkkk.."],
+  engine: [".kkkkkkkk.", ".krrrrrrk.", ".kryryryk.", "kkkkkkkkkk", "kssssssssk", "ksgsgsgssk", "kssssssssk", "kkkkkkkkkk", ".k......k."],
+  susp: ["..kkkkkk..", "....ss....", "..rrrrrr..", "....ss....", "..rrrrrr..", "....ss....", "..rrrrrr..", "...kkkk...", "...kkkk...", "..kkkkkk.."],
+  seat: ["..kkk.....", ".kaak.....", ".kaak.....", ".kaak.....", ".kaak.....", ".kaakkkkk.", ".kaaaaaaak", ".kkkkkkkkk", "..k....k..", ".kkk..kkk."],
+  body: ["......kkk.", "....kkaak.", "..kkaaaak.", ".kaaaaaak.", "kaaaaaaak.", "kaakkkaak.", "kak...kak.", "kk.....kk."],
+  elec: [".....kkkk.", "....kyyk..", "...kyyk...", "..kyykkkk.", ".kyyyyyyk.", ".kkkkyyk..", "....kyk...", "...kyk....", "..kyk.....", "..kk......"],
+  crate: ["kkkkkkkkkk", "kooooooook", "kkkkkkkkkk", "kooooooook", "koookkoook", "kooooooook", "kkkkkkkkkk", "kooooooook", "kkkkkkkkkk"],
+  group: ["..kk....kk..", ".kaak..kbbk.", ".kaak..kbbk.", "..kk....kk..", ".kkkk..kkkk.", "kaaaakkbbbbk", "kaaaakkbbbbk", "kaaaakkbbbbk", "kkkkkkkkkkkk"],
+  garage: ["....kk....", "...kaak...", "..kaaaak..", ".kaaaaaak.", "kkkkkkkkkk", ".kssssssk.", ".kggggggk.", ".kssssssk.", ".kkkkkkkk."],
+  tag: ["....kkkkkk", "...kyyyyyk", "..kyyyyyyk", ".kyyykyyyk", "kyyyyyyyyk", ".kyyyyyyyk", "..kyyyyyk.", "...kyyyk..", "....kkk..."],
+  gavel: ["....kkkk..", "...kaaaak.", "..kaaaak..", ".kaaaak...", "..kkkkk...", "...ko.....", "..ko......", ".ko.......", "kkkkkk....", "kkkkkk...."],
+  bell: ["....kk....", "...kyyk...", "..kyyyyk..", "..kyyyyk..", ".kyyyyyyk.", ".kyyyyyyk.", "kyyyyyyyyk", "kkkkkkkkkk", "....kk...."]
+};
+const px = (n, a = '#e2353d') => {
+  const m = ICON[n]; let r = '';
+  m.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = row[x]; if (c === '.') continue; const f = c === 'a' ? a : PAL[c]; if (f) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${f}"/>`; } });
+  return `<svg viewBox="0 0 ${m[0].length} ${m.length}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+};
+
+const CATS = [{ k: 'engine', n: 'Engine & performance', i: 'engine' }, { k: 'susp', n: 'Suspension', i: 'susp' }, { k: 'wheels', n: 'Wheels & tyres', i: 'wheel' }, { k: 'body', n: 'Body & exterior', i: 'body' }, { k: 'interior', n: 'Interior', i: 'seat' }, { k: 'elec', n: 'Electrical', i: 'elec' }, { k: 'car', n: 'Whole car', i: 'car' }, { k: 'misc', n: 'Misc', i: 'crate' }];
+const catOf = k => CATS.find(c => c.k === k) || CATS[7];
+const GENS = ['NA', 'NB', 'NC', 'ND'], GCOL = { NA: '#e2353d', NB: '#2f6fdf', NC: '#e0941a', ND: '#9a4fd0' };
+const KINDS = { sell: 'FOR SALE', trade: 'TRADE', want: 'WANTED', auction: 'AUCTION' };
+const STATUS = { active: 'ACTIVE', reserved: 'RESERVED', sold: 'SOLD' };
+const COND = ['New', 'Like new', 'Used, good', 'Used, fair', 'For parts'];
+const STATES = ['Kuala Lumpur', 'Selangor', 'Putrajaya', 'Penang', 'Johor', 'Perak', 'Negeri Sembilan', 'Melaka', 'Pahang', 'Kedah', 'Kelantan', 'Terengganu', 'Perlis', 'Sabah', 'Sarawak', 'Labuan', 'Singapore'];
+// Ride colours for member avatars. Keep existing hex values: members' saved colours point at them.
+const AVC = [['Classic Red', '#e2353d'], ['Soul Red', '#a8102a'], ['Velocity Red', '#c42430'], ['Copper Red', '#9c3a22'], ['Merlot', '#5e1a2e'],
+  ['Racing Orange', '#f2752c'], ['Sunburst Yellow', '#ffce3a'], ['Zircon Sand', '#b9ad8f'], ['Crystal White', '#f4f1e8'], ['Ceramic', '#cfd3cf'],
+  ['Silver', '#aeb6c2'], ['Machine Gray', '#6b7078'], ['Titanium Gray', '#8b8f94'], ['Brilliant Black', '#1e1e24'],
+  ['Mariner Blue', '#2f6fdf'], ['Laguna Blue', '#3aa6dd'], ['Eternal Blue', '#3b5a7e'], ['Deep Crystal Blue', '#1c2a55'],
+  ['Racing Green', '#1f7a4a'], ['Lime', '#9bd33a'], ['Bubblegum Pink', '#ff7ad9'], ['Ultra Violet', '#7b4fd0']];
+const avColor = c => AVC.some(a => a[1] === c) ? c : '#aeb6c2';
+
+const money = n => 'RM ' + Number(n).toLocaleString('en-MY', { maximumFractionDigits: 2 });
+const ts = d => d ? new Date(d).getTime() : 0;
+const ago = d => { const t = ts(d); if (!t) return ''; const m = (Date.now() - t) / 6e4; if (m < 1) return 'just now'; if (m < 60) return Math.floor(m) + 'm ago'; const h = m / 60; if (h < 24) return Math.floor(h) + 'h ago'; const dd = h / 24; if (dd < 30) return Math.floor(dd) + 'd ago'; return new Date(t).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const left = ms => { if (ms <= 0) return 'ended'; const m = Math.floor(ms / 6e4), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? `${d}d ${h}h left` : h ? `${h}h ${m % 60}m left` : `${Math.max(1, m % 60)}m left`; };
+const fmtDate = d => new Date(d).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const dmy = d => d ? new Date(d).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const toLocalInput = t => { const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
+// WhatsApp contact: a phone number (stored as international digits, e.g. 60123456789)
+// or a WhatsApp username (letters, numbers, . and _; must contain a letter).
+const waId = v => {
+  const s = String(v || '').trim().replace(/^@/, '');
+  if (/[a-z]/i.test(s) && /^[A-Za-z0-9._]{3,35}$/.test(s)) return { u: s.toLowerCase() };
+  let d = s.replace(/\D/g, '');
+  if (d[0] === '0') d = '6' + d;                 // Malaysian local 01x... -> 601x...
+  else if (/^1\d{8,9}$/.test(d)) d = '60' + d;   // typed without the leading 0
+  return d.length >= 10 && d.length <= 15 ? { n: d } : null;
+};
+const wa = v => waId(v)?.n || null;
+const waStore = v => { const c = waId(v); return c ? (c.n || c.u) : null; };
+const waLink = (v, text) => { const c = waId(v); return c ? 'https://wa.me/' + (c.n || c.u) + (text ? '?text=' + encodeURIComponent(text) : '') : null; };
+const telLink = v => { const c = waId(v); return c?.n ? 'tel:+' + c.n : null; };
+const waLabel = v => { const c = waId(v); return !c ? '' : c.n ? '+' + c.n.replace(/^(60|65)(\d{2})(\d{3,4})(\d{4})$/, '$1 $2-$3 $4') : '@' + c.u; };
+const gensHTML = g => (g || []).filter(x => GENS.includes(x)).map(x => `<span class="gb" style="--c:${GCOL[x]}">${x}</span>`).join('');
+const safeLink = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : null;
+
+const CFG = window.MX5MY_CONFIG || {};
+const configured = /^https:\/\/.+\.supabase\.co$/.test(CFG.SUPABASE_URL || '') && (CFG.SUPABASE_ANON_KEY || '').length > 20 && !/YOUR-/.test(CFG.SUPABASE_ANON_KEY);
+const sb = configured && window.supabase ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+const photoUrl = p => /^https:\/\//.test(p) ? p : `${CFG.SUPABASE_URL}/storage/v1/object/public/photos/${String(p).split('/').map(encodeURIComponent).join('/')}`;
+
+function toast(t) { const e = $('#toast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
+function errText(e) {
+  const m = String(e?.message || e || '');
+  if (/duplicate key.*handle/i.test(m)) return 'That handle is taken. Try another.';
+  if (/row-level security|permission denied/i.test(m)) return "You don't have permission to do that. If your account was blocked, contact the club admin.";
+  if (/exceeded the maximum allowed size|Payload too large|413/i.test(m)) return 'That photo is too big. Try a different one.';
+  if (/rate limit/i.test(m)) return 'Too many tries. Please wait a few minutes and try again.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'No connection. Check your internet and try again.';
+  return m.replace(/^.*?ERROR:\s*/, '').slice(0, 200) || 'Something went wrong. Try again.';
+}
+
+// Shrink a photo on the phone before upload: max 1400px, JPEG 82%.
+// Re-encoding also strips GPS location and other hidden photo data.
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const sc = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(res => c.toBlob(res, 'image/jpeg', .82));
+    return b || file;
+  } catch { return file; }
+}
+async function uploadPhoto(file, uid) {
+  const blob = await shrink(file);
+  if (blob.size > 2 * 1024 * 1024) throw new Error("That photo is too big even after shrinking. Try a screenshot of it instead.");
+  const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  const path = `${uid}/${id}.jpg`;
+  const { error } = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+// ---- modal ----
+function openModal(html, mount) {
+  const m = $('#modal'); const was = !m.hidden;
+  $('#mbody').innerHTML = html; m.hidden = false; document.body.classList.add('lock');
+  if (!was) { $('.mbox').scrollTop = 0; }
+  mount && mount($('#mbody'));
+  if (!was) $('#mbody h2')?.focus({ preventScroll: true });
+}
+function closeModal() { $('#modal').hidden = true; document.body.classList.remove('lock'); window.dispatchEvent(new Event('mx5my:modalclosed')); }
+function twice(b) { if (b.dataset.armed) return true; b.dataset.armed = 1; const t = b.textContent; b.textContent = 'Tap again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; } }, 3000); return false; }
+
+// ---- sign in with a 6-digit email code ----
+function signInModal(onDone, note) {
+  if (!sb) { toast('The site is not connected to Supabase yet (see config.js).'); return; }
+  openModal(`<form id="sf" class="form" novalidate>
+    <div class="insert"><span class="bigcar">${px('car', '#e2353d')}</span><h2 tabindex="-1">SIGN IN</h2>
+    <p>${esc(note || 'Members sign in with their email. We send you a code, no password needed.')}</p></div>
+    <label class="lbl" for="s-email">EMAIL</label><input id="s-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+    <div id="s-code-wrap" hidden><label class="lbl" for="s-code">CODE FROM YOUR EMAIL</label><input id="s-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><p class="hint">Check spam if it hasn't arrived after a minute.</p></div>
+    <p class="hint" id="s-err"></p>
+    <div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit" id="s-go">SEND CODE</button></div></form>`, r => {
+    const f = $('#sf', r); let sent = false;
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const b = $('#s-go', r), err = $('#s-err', r); const email = $('#s-email', r).value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a valid email.'; return; }
+      b.disabled = true; err.textContent = '';
+      try {
+        if (!sent) {
+          const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+          if (error) throw error;
+          sent = true; $('#s-code-wrap', r).hidden = false; $('#s-email', r).readOnly = true; b.textContent = 'SIGN IN ▶'; $('#s-code', r).focus();
+          toast('Code sent to ' + email);
+        } else {
+          const token = $('#s-code', r).value.replace(/\D/g, '');
+          if (token.length < 6) { err.textContent = 'Enter the code from your email.'; return; }
+          const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+          if (error) throw error;
+          closeModal(); onDone && onDone();
+        }
+      } catch (x) { err.textContent = errText(x); err.style.color = 'var(--red)'; }
+      finally { b.disabled = false; }
+    });
+  });
+}
+
+window.MX = { $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal };
+
+// modal close on backdrop, ×, Escape
+document.addEventListener('click', e => { const m = $('#modal'); if (!m || m.hidden) return; if (e.target === m || e.target.closest('#modal [data-x]')) closeModal(); });
+document.addEventListener('keydown', e => { const m = $('#modal'); if (m && !m.hidden && e.key === 'Escape') closeModal(); });
+})();

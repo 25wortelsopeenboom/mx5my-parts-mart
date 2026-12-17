@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MX5MY Marketplace Admin</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.top{background:#14102a}
+.adm{display:grid;gap:16px;padding-bottom:60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.stat{padding:14px}.stat b{display:block;font:700 34px/1 "Pixelify Sans",sans-serif;color:var(--red)}.stat span{color:var(--mut)}
+.at{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+.at th{font:700 13px "Pixelify Sans",sans-serif;text-align:left;background:var(--ln);color:var(--yel);padding:8px;white-space:nowrap;position:sticky;top:0}
+.at td{padding:7px 8px;border-bottom:2px solid var(--pan2);vertical-align:top}
+.at td.act,.at td:first-child{white-space:nowrap}.at .btn{min-height:36px;padding:0 10px;font-size:13px;box-shadow:2px 2px 0 var(--ln)}
+.at select{min-height:36px;font-size:16px;padding:2px 6px}
+.at tr.banned td{background:rgba(226,53,61,.12)}
+.at .nt{max-width:34ch;overflow-wrap:anywhere}
+.tbl{overflow:auto;max-height:70vh}
+.ptitle{color:#fff;margin:0;font-size:clamp(26px,5vw,40px);text-shadow:3px 3px 0 var(--ln)}
+.box{padding:14px}
+.box h2{margin:0 0 8px;font-size:22px}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 12px;align-items:end}
+.mini label{display:grid;gap:4px;font:700 13px "Pixelify Sans",sans-serif}
+.mini input,.mini select{min-height:44px;border:3px solid var(--ln);background:#fff;color:#1b1430;padding:4px 8px;font:16px "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media(max-width:600px){.at{font-size:14px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap topin">
+  <a class="logo" href="index.html"><span class="logo-car" id="logoCar"></span><span><b>MX5MY</b><i>ADMIN</i></span></a>
+  <a class="btn" href="index.html">◀ BACK TO SITE</a>
+</div></header>
+<nav class="tabs" id="tabs" aria-label="Admin sections">
+  <button class="tab" type="button" data-v="overview">OVERVIEW</button>
+  <button class="tab" type="button" data-v="members">MEMBERS</button>
+  <button class="tab" type="button" data-v="listings">LISTINGS</button>
+  <button class="tab" type="button" data-v="comments">COMMENTS</button>
+  <button class="tab" type="button" data-v="gbs">GROUP BUYS</button>
+  <button class="tab" type="button" data-v="tests">TEST POSTS</button>
+</nav>
+<div class="notice" id="notice" role="status" hidden></div>
+<main class="wrap"><div class="adm" id="app"><p class="emptyl">Loading…</p></div></main>
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><button class="btn sq mx" type="button" data-x aria-label="Close">×</button><div id="mbody"></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

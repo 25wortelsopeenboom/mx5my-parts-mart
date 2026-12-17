@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MX5MY Marketplace</title>
+<meta name="description" content="Buy, sell, trade and auction MX-5 parts and cars with the MX5MY club. NA, NB, NC and ND.">
+<meta name="theme-color" content="#e2353d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap topin">
+    <a class="logo" href="#market"><span class="logo-car" id="logoCar"></span><span><b>MX5MY</b><i>MARKETPLACE</i></span></a>
+    <button class="bell" id="bellBtn" type="button" aria-label="Notifications" hidden><span class="bi" data-ic="bell"></span><span class="badge" id="bellN" hidden>0</span></button>
+    <button class="me" id="meBtn" type="button"><span class="av" id="meAv"></span><span id="meName">SIGN IN</span></button>
+  </div>
+</header>
+
+<nav class="tabs five" id="tabs" aria-label="Sections">
+  <button class="tab" type="button" data-v="market"><span class="ti" data-ic="crate"></span>MARKET</button>
+  <button class="tab" type="button" data-v="auctions"><span class="ti" data-ic="gavel"></span>AUCTIONS<span class="beta">BETA</span></button>
+  <button class="tab" type="button" data-v="groupbuys"><span class="ti" data-ic="group"></span>GROUP BUYS</button>
+  <button class="tab" type="button" data-v="garage"><span class="ti" data-ic="garage"></span>GARAGE</button>
+  <button class="tab add" type="button" id="addBtn"><span class="ti" data-ic="tag"></span>+ LIST</button>
+</nav>
+<div class="notice" id="notice" role="status" hidden></div>
+
+<main class="wrap">
+  <section id="v-market">
+    <div class="bar-h"><div><h1>The parts shelf</h1><p id="stats">Loading the club shelf…</p></div></div>
+    <div class="filters pan" id="mFilters">
+      <div class="frow"><input class="search" id="q" type="search" placeholder="Search hardtops, coilovers, sellers…" aria-label="Search listings"><button class="chip fbtn" type="button" id="fBtn" aria-expanded="false" aria-controls="moreF">FILTERS</button>
+        <div class="chips" id="viewF" aria-label="Layout"><button class="chip" type="button" data-v="grid" aria-pressed="true">CARDS</button><button class="chip" type="button" data-v="list" aria-pressed="false">SHEET VIEW</button></div>
+        <select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
+      <div class="more" id="moreF"><div class="frow"><div class="chips" id="genF" aria-label="Generation">
+        <button class="chip" type="button" data-v="ALL" aria-pressed="true">ALL GENS</button>
+        <button class="chip" type="button" data-v="NA" style="--c:#e2353d" aria-pressed="false">NA</button>
+        <button class="chip" type="button" data-v="NB" style="--c:#2f6fdf" aria-pressed="false">NB</button>
+        <button class="chip" type="button" data-v="NC" style="--c:#e0941a" aria-pressed="false">NC</button>
+        <button class="chip" type="button" data-v="ND" style="--c:#9a4fd0" aria-pressed="false">ND</button></div>
+        <div class="chips" id="typeF" aria-label="Listing type">
+        <button class="chip" type="button" data-v="ALL" aria-pressed="true">EVERYTHING</button>
+        <button class="chip" type="button" data-v="sell" aria-pressed="false">FOR SALE</button>
+        <button class="chip" type="button" data-v="trade" aria-pressed="false">TRADE</button>
+        <button class="chip" type="button" data-v="want" aria-pressed="false">WANTED</button></div>
+        <div class="chips" id="stF" aria-label="Status">
+        <button class="chip" type="button" data-v="ALL" aria-pressed="true">ANY STATUS</button>
+        <button class="chip" type="button" data-v="active" aria-pressed="false">AVAILABLE</button>
+        <button class="chip" type="button" data-v="reserved" aria-pressed="false">RESERVED</button>
+        <button class="chip" type="button" data-v="sold" aria-pressed="false">SOLD</button></div></div>
+      <div class="chips" id="catF" aria-label="Category"></div></div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="list pan" id="list" hidden></div>
+  </section>
+
+  <section id="v-auctions" hidden>
+    <div class="bar-h"><div><h1>Auctions <span class="beta big">BETA</span></h1><p>Bid until the closing time. Hit the buy-now price to win on the spot.</p><p class="betanote">Auctions are new. Outbid and win alerts show in the bell inside the site, but nothing reaches you when the site is closed yet. Check back before an auction closes.</p></div><button class="btn yel" type="button" id="newAuction">+ START AN AUCTION</button></div>
+    <div class="filters pan"><div class="chips" id="aucF">
+      <button class="chip" type="button" data-v="live" aria-pressed="true">LIVE (<span id="aucLiveN">0</span>)</button>
+      <button class="chip" type="button" data-v="ended" aria-pressed="false">ENDED</button>
+      <button class="chip" type="button" data-v="mine" aria-pressed="false">MY BIDS &amp; AUCTIONS</button></div></div>
+    <div class="grid" id="aucGrid"></div>
+  </section>
+
+  <section id="v-gb" hidden>
+    <div class="bar-h"><div><h1>Group buys</h1><p>Pool orders, hit the target, everyone saves on shipping.</p></div><button class="btn yel" type="button" id="newGb">+ START A GROUP BUY</button></div>
+    <div class="filters pan"><div class="chips" id="gbF">
+      <button class="chip" type="button" data-v="open" aria-pressed="true">OPEN (<span id="gbOpenN">0</span>)</button>
+      <button class="chip" type="button" data-v="done" aria-pressed="false">FINISHED</button>
+      <button class="chip" type="button" data-v="mine" aria-pressed="false">MINE</button></div></div>
+    <div class="ggrid" id="gbGrid"></div>
+  </section>
+
+  <section id="v-garage" hidden><div class="gar" id="garageBody"></div></section>
+</main>
+
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><button class="btn sq mx" type="button" data-x aria-label="Close">×</button><div id="mbody"></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
