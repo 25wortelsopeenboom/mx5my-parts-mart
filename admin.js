@@ -1,6 +1,6 @@
 // MX5MY Parts Mart: admin page
 (function () {
-const { $, $$, esc, px, CATS, catOf, KINDS, STATUS, money, ts, ago, dmy, toLocalInput, wa, waLabel, waLink, sb, toast, errText, twice, signInModal } = window.MX;
+const { $, $$, esc, px, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, money, ts, ago, dmy, toLocalInput, wa, waId, waStore, waLabel, waLink, safeLink, photoUrl, uploadPhoto, openModal, closeModal, sb, toast, errText, twice, signInModal } = window.MX;
 const A = { user: null, me: null, view: 'overview', members: [], listings: [], comments: [], gbs: [], joins: [], profiles: {}, q: '', lf: 'all' };
 const app = $('#app');
 const h = id => A.profiles[id]?.handle || (id ? 'member' : '');
@@ -13,7 +13,7 @@ async function load() {
     sb.from('comments').select('*').order('created_at', { ascending: false }).limit(500),
     sb.from('group_buys').select('*').order('created_at', { ascending: false }),
     sb.from('gb_joins').select('*'),
-    sb.from('profiles').select('id,handle')
+    sb.from('profiles').select('id,handle,state')
   ]);
   const e = [m, l, c, g, j, p].find(r => r.error); if (e) { setNotice(errText(e.error)); return; }
   A.members = m.data; A.listings = l.data; A.comments = c.data; A.gbs = g.data; A.joins = j.data;
@@ -45,7 +45,7 @@ function members() {
 <div class="filters pan"><input class="search" id="aq" type="search" placeholder="Search handle or phone" value="${esc(A.q)}" aria-label="Search members"></div>
 <div class="tbl pan"><table class="at stack"><thead><tr><th>Handle</th><th>WhatsApp</th><th>Joined</th><th>Last sign-in</th><th>Posts</th><th>Comments</th><th>Role</th><th>Actions</th></tr></thead><tbody>
 ${rows.map(m => `<tr class="${m.banned ? 'banned' : ''}"><td><b>${esc(m.handle)}</b>${m.banned ? ' <span class="rib t-want">BLOCKED</span>' : ''}</td><td>${waLink(m.whatsapp) ? `<a class="walink" href="${waLink(m.whatsapp)}" target="_blank" rel="noopener">WA</a> ${esc(waLabel(m.whatsapp))}` : '<span class="mut">none</span>'}</td><td>${dmy(m.created_at)}</td><td>${ago(m.last_sign_in)}</td><td>${m.listings}</td><td>${m.comments}</td><td>${m.role === 'admin' ? '<span class="rib">ADMIN</span>' : 'member'}</td>
-<td class="act">${m.id === A.user.id ? '<span class="mut">you</span>' : `<button class="btn${m.banned ? '' : ' red'}" type="button" data-a="ban" data-id="${m.id}">${m.banned ? 'Unblock' : 'Block'}</button> <button class="btn" type="button" data-a="role" data-id="${m.id}">${m.role === 'admin' ? 'Remove admin' : 'Make admin'}</button> <button class="btn ghost" type="button" data-a="theirs" data-id="${m.id}">Posts</button> <button class="btn ghost" type="button" data-a="move" data-id="${m.id}">Move to new account</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No members match.</td></tr>'}
+<td class="act">${m.id === A.user.id ? `<button class="btn yel" type="button" data-a="editM" data-id="${m.id}">Edit</button> <span class="mut">you</span>` : `<button class="btn yel" type="button" data-a="editM" data-id="${m.id}">Edit</button> <button class="btn${m.banned ? '' : ' red'}" type="button" data-a="ban" data-id="${m.id}">${m.banned ? 'Unblock' : 'Block'}</button> <button class="btn" type="button" data-a="role" data-id="${m.id}">${m.role === 'admin' ? 'Remove admin' : 'Make admin'}</button> <button class="btn ghost" type="button" data-a="theirs" data-id="${m.id}">Posts</button> <button class="btn ghost" type="button" data-a="move" data-id="${m.id}">Move to new account</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">No members match.</td></tr>'}
 </tbody></table></div>
 <p class="emptyl">Blocking stops someone posting, bidding, commenting and joining group buys. Their existing posts stay up until you delete them.</p>`;
   $('#aq').oninput = e => { A.q = e.target.value; const p = e.target.selectionStart; members(); const n = $('#aq'); n.focus(); n.setSelectionRange(p, p); };
@@ -63,7 +63,7 @@ function listings() {
 ${rows.map(l => `<tr><td>${dmy(l.created_at)}</td><td><a href="index.html?l=${l.id}" target="_blank" rel="noopener"><b>${esc(l.title)}</b></a>${l.is_test ? ' <span class="rib tst">TEST</span>' : ''}${l.legacy ? ' <span class="rib smp">OLD SHEET</span>' : ''}</td><td>${KINDS[l.kind] || ''}</td><td>${l.kind === 'trade' ? 'Swap: ' + esc(l.trade_for || 'open') : l.price != null ? money(l.price) : l.start_price != null ? 'from ' + money(l.start_price) : ''}</td>
 <td>${l.legacy ? esc(l.seller_name || '') + (l.seller_contact ? `<br><small>${esc(l.seller_contact)}</small>` : '') : esc(h(l.owner_id))}</td>
 <td><select data-a="status" data-id="${l.id}" aria-label="Status">${['active', 'reserved', 'sold'].map(s => `<option value="${s}"${l.status === s ? ' selected' : ''}>${s === 'active' ? 'Available' : STATUS[s]}</option>`).join('')}</select></td>
-<td class="act">${l.legacy ? `<select data-a="assign" data-id="${l.id}" aria-label="Give this listing to a member"><option value="">Give to member…</option>${memberOpts}</select> ` : ''}<button class="btn" type="button" data-a="test" data-id="${l.id}">${l.is_test ? 'Make public' : 'Make test'}</button> <button class="btn red" type="button" data-a="delL" data-id="${l.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="7" class="mut">No listings match.</td></tr>'}
+<td class="act"><button class="btn yel" type="button" data-a="editL" data-id="${l.id}">Edit</button> ${l.legacy ? `<select data-a="assign" data-id="${l.id}" aria-label="Give this listing to a member"><option value="">Give to member…</option>${memberOpts}</select> ` : ''}<button class="btn" type="button" data-a="test" data-id="${l.id}">${l.is_test ? 'Make public' : 'Make test'}</button> <button class="btn red" type="button" data-a="delL" data-id="${l.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="7" class="mut">No listings match.</td></tr>'}
 </tbody></table></div>
 <p class="emptyl">"Give to member" hands an old-sheet listing to that member's account, so they can edit it, mark it sold and get notifications.</p>`;
   $('#aq').oninput = e => { A.q = e.target.value; const p = e.target.selectionStart; listings(); const n = $('#aq'); n.focus(); n.setSelectionRange(p, p); };
@@ -110,6 +110,99 @@ ${tl.length + tg.length ? '<button class="btn red" type="button" data-a="delTest
   };
 }
 
+
+// ---------- edit a listing (any post, including old-sheet ones) ----------
+const chips = (name, opts, sel, multi) => `<div class="chips" data-name="${name}"${multi ? ' data-multi' : ''}>${opts.map(([v, l, x]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${multi ? sel.includes(v) : sel === v}"${x || ''}>${l}</button>`).join('')}</div>`;
+const numv = v => { const s = String(v ?? '').replace(/[^\d.]/g, ''); return s ? Number(s) : null; };
+function editListing(id) {
+  const l = A.listings.find(x => x.id === id); if (!l) return;
+  const d = { kind: l.kind, title: l.title, price: l.price ?? '', trade_for: l.trade_for || '', negotiable: l.negotiable, status: l.status, gens: [...(l.gens || [])], category: l.category, condition: l.condition || '', state: l.state || '', description: l.description || '', link: l.link || '', photos: [...(l.photos || [])],
+    seller_name: l.seller_name || '', seller_contact: l.seller_contact ? waLabel(l.seller_contact) || l.seller_contact : '', start_price: l.start_price ?? '', buy_now: l.buy_now ?? '', min_increment: l.min_increment ?? 10, ends_at: l.ends_at ? toLocalInput(ts(l.ends_at)) : '' };
+  let up = 0;
+  const thumbs = r => { $('#thumbs', r).innerHTML = d.photos.map((p, i) => `<div class="th"><img src="${esc(photoUrl(p))}" alt=""><button type="button" class="thx" data-rm="${i}" aria-label="Remove photo">×</button><div class="thm">${i ? `<button type="button" data-mv="${i}" data-d="-1" aria-label="Move left">◀</button>` : '<span class="cov">COVER</span>'}${i < d.photos.length - 1 ? `<button type="button" data-mv="${i}" data-d="1" aria-label="Move right">▶</button>` : ''}</div></div>`).join('')
+    + (up ? `<div class="th up">UPLOADING ${up}…</div>` : d.photos.length < 6 ? `<label class="th add">${px('crate')}<span>+ PHOTOS</span><input type="file" accept="image/*" multiple hidden id="f-files"></label>` : ''); };
+  openModal(`<form id="f" class="form" data-kind="${esc(d.kind)}" novalidate><h2 tabindex="-1">EDIT LISTING</h2>
+<p class="hint">${l.legacy ? 'From the old Google Sheet.' : `Posted by <b>${esc(h(l.owner_id))}</b>.`} Changes show on the site straight away.</p>
+<label class="lbl">TYPE</label>${chips('kind', [['sell', 'FOR SALE'], ['trade', 'TRADE'], ['want', 'WANTED'], ['auction', 'AUCTION']], d.kind)}
+<label class="lbl">STATUS</label>${chips('status', [['active', 'AVAILABLE'], ['reserved', 'RESERVED'], ['sold', 'SOLD']], d.status)}
+<label class="lbl" for="e-title">TITLE</label><input id="e-title" name="title" maxlength="80" value="${esc(d.title)}">
+<div class="ef-price"><div class="row2"><div><label class="lbl" for="e-price">PRICE (RM) <small>empty = offers</small></label><input id="e-price" name="price" inputmode="decimal" value="${esc(d.price)}"></div>
+<div><label class="lbl" for="e-cond">CONDITION</label><select id="e-cond" name="condition"><option value="">Not set</option>${MX.COND.map(c => `<option${c === d.condition ? ' selected' : ''}>${c}</option>`).join('')}</select></div></div>
+<label class="chk"><input type="checkbox" name="negotiable"${d.negotiable ? ' checked' : ''}> Negotiable</label></div>
+<div class="ef-trade"><label class="lbl" for="e-swap">SWAP FOR</label><input id="e-swap" name="trade_for" maxlength="200" value="${esc(d.trade_for)}"></div>
+<div class="ef-auc"><div class="row2"><div><label class="lbl" for="e-sp">STARTING BID (RM)</label><input id="e-sp" name="start_price" inputmode="decimal" value="${esc(d.start_price)}"></div><div><label class="lbl" for="e-bn">BUY-NOW (RM)</label><input id="e-bn" name="buy_now" inputmode="decimal" placeholder="None" value="${esc(d.buy_now)}"></div></div>
+<div class="row2"><div><label class="lbl" for="e-inc">BID STEP (RM)</label><input id="e-inc" name="min_increment" inputmode="decimal" value="${esc(d.min_increment)}"></div><div><label class="lbl" for="e-end">CLOSES</label><input id="e-end" name="ends_at" type="datetime-local" value="${esc(d.ends_at)}"></div></div>
+<p class="hint">Admins can change auction terms even after bidding has started. Be fair to bidders.</p></div>
+<label class="lbl">FITS</label>${chips('gens', GENS.map(g => [g, g, ` style="--c:${GCOL[g]}"`]), d.gens, 1)}
+<label class="lbl">CATEGORY</label>${chips('category', CATS.map(c => [c.k, `<span class="ci">${px(c.i)}</span>${c.n}`]), d.category)}
+<label class="lbl" for="e-state">LOCATION</label><select id="e-state" name="state"><option value="">Not set</option>${STATES.map(s => `<option${s === d.state ? ' selected' : ''}>${s}</option>`).join('')}</select>
+<label class="lbl" for="e-desc">DESCRIPTION</label><textarea id="e-desc" name="description" rows="6" maxlength="2000">${esc(d.description)}</textarea>
+<label class="lbl" for="e-link">LINK <small>optional, https:// only</small></label><input id="e-link" name="link" type="url" value="${esc(d.link)}">
+<label class="lbl">PHOTOS <small>up to 6. The first one is the cover; use ◀ ▶ to reorder.</small></label><div class="thumbs" id="thumbs"></div>
+${l.legacy ? `<div class="pan2" style="padding:10px;border:2px solid var(--ln);margin-top:10px"><b style="display:block;margin-bottom:2px">OLD-SHEET SELLER</b>
+<label class="lbl" for="e-sn">SELLER NAME</label><input id="e-sn" name="seller_name" maxlength="40" value="${esc(d.seller_name)}">
+<label class="lbl" for="e-sc">SELLER WHATSAPP</label><input id="e-sc" name="seller_contact" type="tel" inputmode="tel" value="${esc(d.seller_contact)}"><p class="hint" id="e-sc-ok">${d.seller_contact ? 'Buyers reach them at ' + esc(waLabel(d.seller_contact) || d.seller_contact) : 'No number yet.'}</p></div>`
+  : `<p class="hint">To change the seller's WhatsApp, edit <b>${esc(h(l.owner_id))}</b> in the Members tab.</p>`}
+<p class="hint" id="e-err"></p>
+<div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit">SAVE CHANGES</button></div></form>`, r => {
+    const f = $('#f', r); thumbs(r);
+    f.addEventListener('click', e => {
+      const c = e.target.closest('.chip');
+      if (c && c.parentElement.dataset.name) { const g = c.parentElement, n = g.dataset.name;
+        if (g.hasAttribute('data-multi')) { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true'); d[n] = $$('[aria-pressed=true]', g).map(x => x.dataset.v); }
+        else { $$('.chip', g).forEach(x => x.setAttribute('aria-pressed', x === c)); d[n] = c.dataset.v; if (n === 'kind') f.dataset.kind = d.kind; } return; }
+      const rm = e.target.closest('[data-rm]'); if (rm) { d.photos.splice(+rm.dataset.rm, 1); thumbs(r); return; }
+      const mv = e.target.closest('[data-mv]'); if (mv) { const i = +mv.dataset.mv, j = i + +mv.dataset.d; [d.photos[i], d.photos[j]] = [d.photos[j], d.photos[i]]; thumbs(r); }
+    });
+    const upd = async e => { const t = e.target;
+      if (t.id === 'f-files') { if (e.type !== 'change' || !t.files.length) return; const files = [...t.files].slice(0, 6 - d.photos.length);
+        for (const fl of files) { up = files.length - files.indexOf(fl); thumbs(r); try { d.photos.push(await uploadPhoto(fl, A.user.id)); } catch (x) { toast(errText(x)); } }
+        up = 0; thumbs(r); return; }
+      if (t.name) d[t.name] = t.type === 'checkbox' ? t.checked : t.value;
+      if (t.name === 'seller_contact') { const k = $('#e-sc-ok', r); k.textContent = !t.value.trim() ? 'No number: buyers will be asked to comment instead.' : waId(t.value) ? 'Buyers reach them at ' + waLabel(t.value) : 'Keep typing: full mobile number, e.g. 012-345 6789.'; } };
+    f.addEventListener('input', upd); f.addEventListener('change', upd);
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const err = $('#e-err', r), fail = m => { err.textContent = m; err.style.color = 'var(--red)'; };
+      if (up) return fail('Wait for the photos to finish uploading.');
+      const t = String(d.title).trim(); if (!t) return fail('The title is empty.');
+      const link = String(d.link || '').trim(); if (link && !safeLink(link)) return fail('Links must start with https://');
+      const row = { kind: d.kind, status: d.status, title: t.slice(0, 80), gens: d.gens, category: d.category, condition: d.condition || null, state: d.state || null, description: String(d.description).slice(0, 2000), link: link || null, photos: d.photos.slice(0, 6) };
+      if (d.kind === 'trade') { if (!String(d.trade_for).trim()) return fail('Trades need a "swap for".'); Object.assign(row, { trade_for: String(d.trade_for).trim().slice(0, 200), price: null, negotiable: false }); }
+      else if (d.kind === 'auction') { const end = d.ends_at ? new Date(d.ends_at).getTime() : 0; if (!end) return fail('Auctions need a closing time.');
+        Object.assign(row, { start_price: numv(d.start_price) ?? 1, buy_now: numv(d.buy_now), min_increment: numv(d.min_increment) || 10, ends_at: new Date(end).toISOString(), trade_for: null }); }
+      else Object.assign(row, { price: numv(d.price), negotiable: !!d.negotiable, trade_for: null });
+      if (l.legacy) { const sc = String(d.seller_contact || '').trim(); if (sc && !waStore(sc)) return fail("The seller's WhatsApp number doesn't look complete.");
+        Object.assign(row, { seller_name: String(d.seller_name).trim().slice(0, 40) || null, seller_contact: sc ? waStore(sc) : null }); }
+      const b = $('[type=submit]', f); b.disabled = true;
+      const { error } = await sb.from('listings').update(row).eq('id', id); b.disabled = false;
+      if (error) return fail(errText(error));
+      closeModal(); toast('Listing updated'); await load();
+    });
+  });
+}
+
+// ---------- edit a member ----------
+function editMember(id) {
+  const m = A.members.find(x => x.id === id); if (!m) return;
+  openModal(`<form id="f" class="form" novalidate><h2 tabindex="-1">EDIT MEMBER</h2>
+<label class="lbl" for="m-handle">HANDLE</label><input id="m-handle" maxlength="16" autocapitalize="off" spellcheck="false" value="${esc(m.handle)}"><p class="hint">3 to 16 letters, numbers or _</p>
+<label class="lbl" for="m-wa">WHATSAPP PHONE NUMBER</label><input id="m-wa" type="tel" inputmode="tel" value="${esc(waLabel(m.whatsapp) || m.whatsapp || '')}"><p class="hint" id="m-wa-ok">${m.whatsapp ? 'Members reach them at ' + esc(waLabel(m.whatsapp)) : ''}</p>
+<label class="lbl" for="m-state">STATE</label><select id="m-state"><option value="">Not set</option>${STATES.map(s => `<option${s === (A.profiles[id]?.state || m.state) ? ' selected' : ''}>${s}</option>`).join('')}</select>
+<p class="hint" id="m-err"></p>
+<div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit">SAVE</button></div></form>`, r => {
+    $('#m-wa', r).oninput = e => { const k = $('#m-wa-ok', r); k.textContent = waId(e.target.value) ? 'Members reach them at ' + waLabel(e.target.value) : 'Keep typing: full mobile number, e.g. 012-345 6789.'; };
+    $('#f', r).onsubmit = async e => {
+      e.preventDefault(); const err = $('#m-err', r), fail = x => { err.textContent = x; err.style.color = 'var(--red)'; };
+      const handle = $('#m-handle', r).value.trim(), w = waStore($('#m-wa', r).value);
+      if (!/^[A-Za-z0-9_]{3,16}$/.test(handle)) return fail('Handles are 3 to 16 letters, numbers or _');
+      if (!w) return fail("Enter their WhatsApp number, e.g. 012-345 6789.");
+      const { error } = await sb.from('profiles').update({ handle, whatsapp: w, state: $('#m-state', r).value || null }).eq('id', id);
+      if (error) return fail(errText(error));
+      closeModal(); toast(`${handle} updated`); await load();
+    };
+  });
+}
+
 // actions
 app.addEventListener('click', async e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
@@ -134,6 +227,8 @@ app.addEventListener('click', async e => {
         });
         return;
       }
+      case 'editL': editListing(id); return;
+      case 'editM': editMember(id); return;
       case 'theirs': A.lf = 'owner:' + id; A.q = ''; A.view = 'listings'; location.hash = 'listings'; return;
       case 'test': { const l = A.listings.find(x => x.id === id); r = await sb.from('listings').update({ is_test: !l.is_test }).eq('id', id); break; }
       case 'delL': if (!twice(b)) return; r = await sb.from('listings').delete().eq('id', id); break;

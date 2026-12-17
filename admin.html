@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261217g">
+<link rel="stylesheet" href="style.css?v=20261217h">
 <style>
 .adm{display:grid;gap:16px;padding-bottom:60px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -33,6 +33,9 @@
 @media(max-width:759px){.tabs.six{grid-template-columns:repeat(3,1fr)}.tabs.six .tab{min-height:52px;font-size:11px}main{padding-bottom:140px}
  .at.stack tbody tr{background:var(--pan);border-bottom:3px solid var(--ln)}.at.stack td{padding:4px 0;padding-inline-start:7em}.at.stack td.act{white-space:normal;display:flex;flex-wrap:wrap;gap:6px;padding-inline-start:0;padding-top:8px}.at.stack td.act::before{display:none}.tbl{max-height:none}}
 .mini{font-size:15px}
+.form[data-kind=trade] .ef-price,.form[data-kind=auction] .ef-price{display:none}.form:not([data-kind=trade]) .ef-trade{display:none}.form:not([data-kind=auction]) .ef-auc{display:none}
+.thm{position:absolute;left:2px;right:2px;bottom:2px;display:flex;justify-content:space-between;gap:2px}.thm button{width:30px;height:26px;border:2px solid var(--ln);background:var(--yel);color:var(--ln);cursor:pointer;font-size:11px}
+.cov{font:700 10px "Pixelify Sans",sans-serif;background:var(--ln);color:var(--yel);padding:2px 5px}
 .at a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:3px}.box a{color:var(--ink)}
 </style>
 </head>
@@ -54,8 +57,8 @@
 <div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><button class="btn sq mx" type="button" data-x aria-label="Close">×</button><div id="mbody"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="config.js?v=20261217g"></script>
-<script src="common.js?v=20261217g"></script>
-<script src="admin.js?v=20261217g"></script>
+<script src="config.js?v=20261217h"></script>
+<script src="common.js?v=20261217h"></script>
+<script src="admin.js?v=20261217h"></script>
 </body>
 </html>
