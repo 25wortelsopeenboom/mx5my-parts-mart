@@ -43,9 +43,12 @@ const canPost = () => {
 async function loadAll() {
   if (!sb) return;
   const signed = !!S.user;
+  // Contact numbers are public once 07_public_contacts.sql has run. If it hasn't, fall back so the site still loads.
+  const lq = cols => sb.from('listings').select(cols).order('created_at', { ascending: false, nullsFirst: false }).limit(2000);
+  const withFallback = async (q1, q2) => { const r = await q1(); return r.error && !signed ? q2() : r; };
   const [l, p, b, c, g, j] = await Promise.all([
-    sb.from('listings').select(LCOLS + (signed ? ',seller_contact' : '')).order('created_at', { ascending: false, nullsFirst: false }).limit(2000),
-    sb.from('profiles').select(signed ? '*' : PCOLS),
+    withFallback(() => lq(LCOLS + ',seller_contact'), () => lq(LCOLS)),
+    signed ? sb.from('profiles').select('*') : withFallback(() => sb.from('profiles').select(PCOLS + ',whatsapp'), () => sb.from('profiles').select(PCOLS)),
     sb.from('bids').select('listing_id,bidder_id,amount,created_at').order('amount', { ascending: false }).limit(10000),
     sb.from('comments').select('listing_id').limit(20000),
     sb.from('group_buys').select('*').order('created_at', { ascending: false }),
@@ -96,7 +99,7 @@ function renderMarket() {
   const pv = l => l.price == null ? null : Number(l.price), rank = { active: 0, reserved: 1, sold: 2 };
   items.sort((a, b) => rank[a.status] - rank[b.status] || (f.sort === 'low' ? (pv(a) ?? 1e12) - (pv(b) ?? 1e12) : f.sort === 'high' ? (pv(b) ?? -1) - (pv(a) ?? -1) : ts(b.created_at) - ts(a.created_at)));
   const lv = f.view === 'list' && items.length; $('#grid').hidden = !!lv; $('#list').hidden = !lv;
-  if (lv) $('#list').innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Gen</th><th>Price (RM)</th><th>Status</th><th>Seller</th><th>Contact</th><th>Notes</th><th>Photo</th></tr></thead><tbody>${items.map(l => { const p = sellerOf(l); return `<tr data-item="${esc(l.id)}"${l.status !== 'active' ? ' class="sold"' : ''}><td>${dmy(l.created_at)}</td><td><b>${esc(l.title)}</b>${l.kind !== 'sell' ? ` <span class="rib t-${esc(l.kind)}">${KINDS[l.kind]}</span>` : ''}</td><td><span class="gens">${gensHTML(l.gens)}</span></td><td class="pr">${l.kind === 'trade' ? `<span class="swapc">Swap: ${esc(l.trade_for || 'open')}</span>` : l.price != null ? Number(l.price).toLocaleString('en-MY') : 'Offer'}</td><td>${l.status === 'active' ? 'Available' : `<span class="rib st-${l.status}">${STATUS[l.status]}</span>`}</td><td>${esc(p.handle)}</td><td>${!S.user ? '<span class="mut">Join to see</span>' : waLink(p.wa) ? `<a class="walink" href="${esc(waLink(p.wa, `Hi ${p.handle}, I'm interested in your MX5MY Marketplace post: ${l.title}\n${listingUrl(l.id)}`))}" target="_blank" rel="noopener">WHATSAPP</a> <small>${esc(waLabel(p.wa))}</small>` : '<span class="mut">none</span>'}</td><td class="nt"><span class="clamp">${esc(l.description)}</span></td><td>${(l.photos || []).length ? 'Yes' : 'No'}</td></tr>`; }).join('')}</tbody></table>`;
+  if (lv) $('#list').innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Gen</th><th>Price (RM)</th><th>Status</th><th>Seller</th><th>Contact</th><th>Notes</th><th>Photo</th></tr></thead><tbody>${items.map(l => { const p = sellerOf(l); return `<tr data-item="${esc(l.id)}"${l.status !== 'active' ? ' class="sold"' : ''}><td>${dmy(l.created_at)}</td><td><b>${esc(l.title)}</b>${l.kind !== 'sell' ? ` <span class="rib t-${esc(l.kind)}">${KINDS[l.kind]}</span>` : ''}</td><td><span class="gens">${gensHTML(l.gens)}</span></td><td class="pr">${l.kind === 'trade' ? `<span class="swapc">Swap: ${esc(l.trade_for || 'open')}</span>` : l.price != null ? Number(l.price).toLocaleString('en-MY') : 'Offer'}</td><td>${l.status === 'active' ? 'Available' : `<span class="rib st-${l.status}">${STATUS[l.status]}</span>`}</td><td>${esc(p.handle)}</td><td>${waLink(p.wa) ? `<a class="walink" href="${esc(waLink(p.wa, `Hi ${p.handle}, I'm interested in your MX5MY Marketplace post: ${l.title}\n${listingUrl(l.id)}`))}" target="_blank" rel="noopener">WHATSAPP</a> <small>${esc(waLabel(p.wa))}</small>` : '<span class="mut">none</span>'}</td><td class="nt"><span class="clamp">${esc(l.description)}</span></td><td>${(l.photos || []).length ? 'Yes' : 'No'}</td></tr>`; }).join('')}</tbody></table>`;
   $('#grid').innerHTML = items.length ? items.map(card).join('') : `<div class="empty pan">${px('crate')}<p>${!S.loaded ? 'Loading the shelf…' : all.length ? 'Nothing matches those filters.' : 'The shelf is empty. Be the first to list a part.'}</p>${S.loaded && !all.length ? '<button class="btn yel" type="button" data-list>+ LIST AN ITEM</button>' : ''}</div>`;
   if (S.loaded) {
     const act = all.filter(l => l.status === 'active').length, live = S.listings.filter(l => l.kind === 'auction' && !auc(l).ended).length, open = S.gbs.filter(g => gbState(g).open).length;
@@ -175,9 +178,8 @@ function refreshModal() {
   const st = $('.mbox').scrollTop; S.mk === 'view' ? openItem(S.ctx.id, true) : openGb(S.ctx.id, true); $('.mbox').scrollTop = st;
 }
 
-// WhatsApp + call buttons for a seller/organiser. Numbers only show to signed-in members.
+// WhatsApp + call buttons for a seller/organiser. Shown to everyone, members or not.
 function contactHTML(p, text) {
-  if (!S.user) return `<div class="contact"><button class="btn grn" type="button" data-signin>JOIN TO CONTACT ${esc(p.handle).toUpperCase()}</button></div>`;
   const w = waLink(p.wa, text), t = telLink(p.wa);
   if (!w) return `<p class="hint">${esc(p.handle)} hasn't added WhatsApp yet. Ask in the comments below.</p>`;
   return `<div class="contact"><a class="btn grn" href="${esc(w)}" target="_blank" rel="noopener">WHATSAPP</a>${t ? `<a class="btn" href="${esc(t)}">CALL</a>` : ''}<span class="num">${esc(waLabel(p.wa))}</span></div><p class="hint">WhatsApp opens with a message that links to this post.${t ? ' CALL uses your phone line; for a WhatsApp call, open the chat and tap the call icon.' : ''}</p>`;
@@ -305,7 +307,7 @@ function profileForm(first) {
 <label class="lbl" for="p-handle">HANDLE</label><input id="p-handle" name="handle" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. popup_pete" value="${esc(d.handle)}"><p class="hint" id="p-err">3 to 16 letters, numbers or _</p>
 <label class="lbl">YOUR RIDE COLOUR</label><div class="avc">${chipsHTML('avatar', AVC.map(([n, c]) => [c, `<span class="ci">${px('car', c)}</span>${n}`]), d.avatar)}</div>
 <label class="lbl">GENS YOU OWN</label>${chipsHTML('gens', genOpts(), d.gens, 1)}
-<label class="lbl" for="p-wa">WHATSAPP PHONE NUMBER <small>required, so members can reach you about your posts</small></label><input id="p-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" value="${esc(d.whatsapp ? waLabel(d.whatsapp) : '')}"><p class="hint" id="p-wa-ok">The number your WhatsApp is on. Malaysian numbers like 012-345 6789 are fine; other countries start with + and the country code. Only signed-in members see it. Already set up a WhatsApp username? You can type that instead.</p>
+<label class="lbl" for="p-wa">WHATSAPP PHONE NUMBER <small>required. Shown on your posts so anyone can reach you</small></label><input id="p-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789" value="${esc(d.whatsapp ? waLabel(d.whatsapp) : '')}"><p class="hint" id="p-wa-ok">The number your WhatsApp is on. Malaysian numbers like 012-345 6789 are fine; other countries start with + and the country code. Only signed-in members see it. Already set up a WhatsApp username? You can type that instead.</p>
 <label class="lbl" for="p-state">STATE</label><select id="p-state" name="state">${stateOpts(d.state)}</select>
 <div class="mfoot"><button type="button" class="btn ghost" data-x>${first ? 'Just browsing' : 'Cancel'}</button><button class="btn yel" type="submit">${first ? 'START ▶' : 'SAVE'}</button></div></form>`, r => bindForm(r, d, async () => {
     const h = d.handle.trim(), err = $('#p-err', r);

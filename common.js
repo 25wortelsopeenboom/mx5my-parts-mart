@@ -136,7 +136,7 @@ function signInModal(onDone, note) {
     <label class="lbl" for="s-handle">HANDLE</label><input id="s-handle" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="e.g. popup_pete">
     <p class="hint">3 to 16 letters, numbers or _. This is how the club sees you.</p>
     <label class="lbl" for="s-wa">WHATSAPP PHONE NUMBER</label><input id="s-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-345 6789">
-    <p class="hint" id="s-wa-ok">So members can WhatsApp or call you about your posts. Only members see it.</p>
+    <p class="hint" id="s-wa-ok">Shown on your posts so anyone browsing can WhatsApp or call you, even without joining.</p>
     <p class="hint">Already joined on another phone or computer? Join here with a temporary handle (like yourname_2), then ask a club admin to move your old account across.</p>
     <p class="hint" id="s-err"></p>
     <div class="mfoot"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn yel" type="submit" id="s-go">JOIN ▶</button></div></form>`, r => {
