@@ -240,6 +240,16 @@ body{font-variant-numeric:tabular-nums lining-nums}
 [hidden]{display:none!important}
 .list .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 
-/* version label at the bottom of every page */
-.ver{font:500 12px/1.4 Inter,system-ui,sans-serif;color:rgba(255,255,255,.75);text-align:center;padding:18px 12px 24px}
-@media (max-width:760px){.ver{padding-bottom:96px}}
+/* version number in the header, next to the title */
+.vtag{font:600 11px/1 Inter,system-ui,sans-serif;font-style:normal;color:var(--ln);background:var(--yel);border:2px solid var(--ln);padding:2px 5px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+@media(max-width:420px){.vtag{margin-left:0}}
+/* screen-reader-only text */
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar-h p.nohead{margin-top:0}
+/* phones: title on its own line, bell + member button on the line below */
+@media(max-width:759px){
+  .topin{flex-wrap:wrap;justify-content:flex-end;gap:8px 10px;min-height:0}
+  .topin .logo{flex:1 0 100%;margin-right:0}
+  .logo i{display:inline!important}
+  .me{max-width:calc(100% - 62px)}
+}

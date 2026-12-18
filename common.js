@@ -171,12 +171,14 @@ function signInModal(onDone, note) {
 
 // ---------- version ----------
 // Bump this on every update, so you can see at a glance which build a phone is running.
-const APP_VERSION = '1.12', APP_DATE = '18 Dec 2026';
+const APP_VERSION = '1.13', APP_DATE = '18 Dec 2026';
 function versionTag() {
-  if (document.querySelector('.ver')) return;
-  const f = document.createElement('footer'); f.className = 'ver';
-  f.textContent = `MX5MY Marketplace v${APP_VERSION} · ${APP_DATE}`;
-  document.body.appendChild(f);
+  // Shows "v1.12" in the header, next to the MX5MY MARKETPLACE title.
+  const t = document.querySelector('.logo > span:last-child');
+  if (!t || t.querySelector('.vtag')) return;
+  const v = document.createElement('small'); v.className = 'vtag';
+  v.textContent = 'v' + APP_VERSION; v.title = `Version ${APP_VERSION}, ${APP_DATE}`;
+  t.appendChild(v);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', versionTag); else versionTag();
 
