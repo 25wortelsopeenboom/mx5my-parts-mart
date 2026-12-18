@@ -169,7 +169,18 @@ function signInModal(onDone, note) {
   });
 }
 
-window.MX = { $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, setupProblem, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal, autoSignIn };
+// ---------- version ----------
+// Bump this on every update, so you can see at a glance which build a phone is running.
+const APP_VERSION = '1.12', APP_DATE = '18 Dec 2026';
+function versionTag() {
+  if (document.querySelector('.ver')) return;
+  const f = document.createElement('footer'); f.className = 'ver';
+  f.textContent = `MX5MY Marketplace v${APP_VERSION} · ${APP_DATE}`;
+  document.body.appendChild(f);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', versionTag); else versionTag();
+
+window.MX = { APP_VERSION, APP_DATE, $, $$, esc, px, ICON, CATS, catOf, GENS, GCOL, KINDS, STATUS, COND, STATES, AVC, avColor, money, ts, ago, left, fmtDate, dmy, toLocalInput, wa, waId, waStore, waLink, telLink, waLabel, gensHTML, safeLink, CFG, configured, sb, setupProblem, photoUrl, toast, errText, shrink, uploadPhoto, openModal, closeModal, twice, signInModal, autoSignIn };
 
 // modal close on backdrop, ×, Escape
 document.addEventListener('click', e => { const m = $('#modal'); if (!m || m.hidden) return; if (e.target === m || e.target.closest('#modal [data-x]')) closeModal(); });

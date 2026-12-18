@@ -24,7 +24,7 @@ body.lock{overflow:hidden}
 .tab[aria-current=page]{background:var(--yel);color:var(--ln)}
 .tab.add{background:var(--grn);color:#fff}
 .tab:focus-visible,.btn:focus-visible,.chip:focus-visible,.card:focus-visible,.gcard:focus-visible,.rowi:focus-visible,.me:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-@media(max-width:759px){.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);border-top:3px solid var(--ln)}.tab{flex-direction:column;gap:2px;font-size:13px;padding:6px 2px;min-height:58px}main{padding-bottom:96px}}
+@media(max-width:759px){.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);border-top:3px solid var(--ln)}.tab{flex-direction:column;gap:2px;font-size:13px;padding:6px 2px;min-height:58px}main{padding-bottom:8px}}
 .notice{max-width:1208px;margin:14px auto 0;background:var(--yel);color:var(--ln);border:3px solid var(--ln);box-shadow:var(--sh);padding:10px 14px;font-size:19px}
 @media(max-width:1240px){.notice{margin-inline:16px}}
 main{padding-top:18px;padding-bottom:40px}
@@ -239,3 +239,7 @@ body{font-variant-numeric:tabular-nums lining-nums}
 /* anything marked hidden stays hidden, whatever its layout style */
 [hidden]{display:none!important}
 .list .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* version label at the bottom of every page */
+.ver{font:500 12px/1.4 Inter,system-ui,sans-serif;color:rgba(255,255,255,.75);text-align:center;padding:18px 12px 24px}
+@media (max-width:760px){.ver{padding-bottom:96px}}
